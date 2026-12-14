@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>狹義相對論：光子鐘雙視角互動模擬</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 JetBrains Mono 確保中文字體與數位碼錶清晰易讀 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    /* 自訂滑桿樣式，適合教室投影與觸控操作 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9 0%, #f59e0b 65%, #ef4444 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -7px;
+      background-color: #ffffff;
+      border: 3px solid #38bdf8;
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+    .pulse-ring {
+      animation: pulseGlow 2s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- 頂部導覽與視角切換列 -->
+  <header class="glass-panel sticky top-0 z-30 border-b border-slate-800 px-4 py-3 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- 標題區 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-wide text-white flex items-center gap-2">
+            狹義相對論：光子鐘雙視角模擬
+            <span class="hidden md:inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">中學物理教學版</span>
+          </h1>
+          <p class="text-xs text-slate-400">光速不變原理・時間膨脹 ($\Delta t = \gamma \Delta t_0$)・長度收縮 ($L = L_0/\gamma$)</p>
+        </div>
+      </div>
+
+      <!-- 視角模式切換按鈕群組 -->
+      <div class="flex flex-wrap items-center gap-1.5 bg-slate-900/90 p-1.5 rounded-xl border border-slate-700/80" role="group" aria-label="視角模式切換">
+        <button id="btnModeA" onclick="setViewMode('A')" class="mode-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+          模式 A：車廂組視角
+        </button>
+        <button id="btnModeB" onclick="setViewMode('B')" class="mode-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+          模式 B：月台組視角
+        </button>
+        <button id="btnModeC" onclick="setViewMode('C')" class="mode-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30">
+          模式 C：雙視角對比
+        </button>
+      </div>
+
+      <!-- 音效開關按鈕 -->
+      <button id="btnAudio" onclick="toggleAudio()" class="pulse-ring flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-amber-400 hover:bg-amber-300 text-slate-950 transition-all shadow-lg">
+        <span id="audioIcon" class="text-base">🔇</span>
+        <span id="audioLabel">點擊開啟節奏音效</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要模擬畫布區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3">
+    
+    <!-- 視角 A：車廂組視角 (Train Reference Frame) -->
+    <section id="panelTrain" class="glass-panel rounded-2xl overflow-hidden flex flex-col border border-cyan-500/30 shadow-xl">
+      <!-- 頂部資訊與數位碼錶列 -->
+      <div class="bg-slate-900/90 px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+          <h2 class="font-bold text-sm sm:text-base text-cyan-300">視角 A：車廂組（列車靜止參考系）</h2>
+          <span class="hidden sm:inline-block text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md">光子垂直上下往返・車長維持原長 L₀</span>
+        </div>
+
+        <!-- 車廂組數位碼錶與狀態 -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-mono text-xs sm:text-sm">
+          <div class="bg-slate-950 px-3 py-1 rounded-lg border border-cyan-500/40 flex items-center gap-2">
+            <span class="text-slate-400">車廂原時 τ:</span>
+            <span id="clockTrain" class="text-cyan-300 font-extrabold text-base sm:text-lg">0.00 s</span>
+          </div>
+          <div class="bg-slate-950 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-1.5">
+            <span class="text-slate-400">反彈次數:</span>
+            <span id="bounceTrain" class="text-yellow-300 font-bold text-base">0</span>
+            <span class="text-xs text-cyan-400 ml-1">(高音「叮」)</span>
+          </div>
+          <div class="hidden lg:flex bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 items-center gap-2 text-xs text-slate-300">
+            <span>相對速度: <strong class="text-white">0.00c</strong></span>
+            <span>|</span>
+            <span>車長: <strong class="text-cyan-300">100% L₀</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 車廂組 Canvas -->
+      <div id="wrapTrain" class="relative w-full h-56 sm:h-64 bg-[#060a12]">
+        <canvas id="canvasTrain" class="block w-full h-full"></canvas>
+      </div>
+    </section>
+
+    <!-- 視角 B：月台組視角 (Platform Reference Frame) -->
+    <section id="panelPlatform" class="glass-panel rounded-2xl overflow-hidden flex flex-col border border-amber-500/30 shadow-xl">
+      <!-- 頂部資訊與數位碼錶列 -->
+      <div class="bg-slate-900/90 px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+          <h2 class="font-bold text-sm sm:text-base text-amber-300">視角 B：月台組（月台旁觀參考系）</h2>
+          <span class="hidden sm:inline-block text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md">光子走斜線（畢氏斜邊）・車身水平收縮 L = L₀/γ</span>
+        </div>
+
+        <!-- 月台組數位碼錶與狀態 -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-mono text-xs sm:text-sm">
+          <div class="bg-slate-950 px-3 py-1 rounded-lg border border-amber-500/40 flex items-center gap-2" title="月台觀測到移動光鐘的累積計時（變慢 1/γ 倍）">
+            <span class="text-slate-400">移動光鐘讀數:</span>
+            <span id="clockPlatform" class="text-amber-300 font-extrabold text-base sm:text-lg">0.00 s</span>
+          </div>
+          <div class="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-700 flex items-center gap-1.5" title="月台靜止時鐘的座標時間 t">
+            <span class="text-slate-400">月台時間 t:</span>
+            <span id="coordTimePlatform" class="text-slate-200 font-bold">0.00 s</span>
+          </div>
+          <div class="bg-slate-950 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-1.5">
+            <span class="text-slate-400">反彈次數:</span>
+            <span id="bouncePlatform" class="text-orange-400 font-bold text-base">0</span>
+            <span class="text-xs text-amber-400 ml-1">(低音「噹」)</span>
+          </div>
+          <div class="hidden xl:flex bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 items-center gap-2 text-xs text-slate-300">
+            <span>v = <strong id="hudV" class="text-amber-300">0.80c</strong></span>
+            <span>|</span>
+            <span>γ = <strong id="hudGamma" class="text-rose-400">1.67</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 月台組 Canvas -->
+      <div id="wrapPlatform" class="relative w-full h-56 sm:h-64 bg-[#060a12]">
+        <canvas id="canvasPlatform" class="block w-full h-full"></canvas>
+      </div>
+    </section>
+
+    <!-- 課堂操作控制面板與動態公式看板 -->
+    <section class="glass-panel rounded-2xl p-4 border border-slate-700/80 shadow-2xl">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        
+        <!-- 左側：列車速度滑桿與快速預設按鈕 (佔 6 欄) -->
+        <div class="lg:col-span-6 flex flex-col gap-2.5 bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+          <div class="flex items-center justify-between">
+            <label for="speedSlider" class="font-bold text-sm sm:text-base text-slate-200 flex items-center gap-2">
+              🚄 列車行駛速度 <span class="font-mono text-cyan-400">v</span>
+            </label>
+            <div class="font-mono text-base sm:text-lg font-black bg-slate-950 px-3 py-0.5 rounded-lg border border-slate-700">
+              <span id="speedDisplay" class="text-amber-300">0.800c</span>
+              <span class="text-slate-500 text-xs mx-1">|</span>
+              <span class="text-rose-400 text-sm">γ = <span id="gammaDisplay">1.667</span></span>
+            </div>
+          </div>
+
+          <input id="speedSlider" type="range" min="0" max="0.90" step="0.001" value="0.80" class="w-full my-1" />
+
+          <!-- 快速預設速度按鈕 -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-xs text-slate-400 mr-1">快速設定：</span>
+            <button onclick="setPresetSpeed(0)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              0c 靜止
+            </button>
+            <button onclick="setPresetSpeed(0.6)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">
+              0.6c (γ=1.25)
+            </button>
+            <button onclick="setPresetSpeed(0.8)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">
+              0.8c (γ=1.67)
+            </button>
+            <button onclick="setPresetSpeed(0.8660254)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">
+              0.866c (時間變慢 2 倍)
+            </button>
+          </div>
+        </div>
+
+        <!-- 中間：播放控制與視覺輔助開關 (佔 6 欄) -->
+        <div class="lg:col-span-6 flex flex-col gap-3 bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+          <!-- 播放/暫停/單步/重置 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnPlayPause" onclick="togglePlayPause()" class="flex-1 min-w-[120px] py-2.5 px-4 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+              <span id="playPauseIcon">⏸</span>
+              <span id="playPauseText">暫停模擬</span>
+            </button>
+            <button onclick="stepSimulation(0.08)" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition" title="暫停時可微調光子位置，方便講解畢氏三角形">
+              ⏭ 單步微進
+            </button>
+            <button onclick="resetSimulation()" class="py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 border border-slate-700 transition">
+              ↺ 重置歸零
+            </button>
+          </div>
+
+          <!-- 視覺輔助勾選開關 -->
+          <div class="flex flex-wrap items-center gap-4 pt-1 border-t border-slate-800/80">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-200 hover:text-white">
+              <input id="chkTrail" type="checkbox" checked onchange="toggleVisualOptions()" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
+              <span>顯示光子運動軌跡線（畢氏三角形斜邊）</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-slate-200 hover:text-white">
+              <input id="chkRestFrame" type="checkbox" checked onchange="toggleVisualOptions()" class="w-4 h-4 rounded accent-cyan-400 cursor-pointer" />
+              <span>顯示原長虛線外框（L₀ 與收縮後 L 對比）</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 動態物理公式與即時計算結果看板 -->
+      <div class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs sm:text-sm">
+        <!-- 公式 1：勞倫茲因子 -->
+        <div class="bg-slate-950/90 rounded-xl p-3 border border-slate-800 flex flex-col justify-between">
+          <div class="text-slate-400 font-sans text-xs font-bold mb-1">1. 勞倫茲因子 (Lorentz Factor)</div>
+          <div class="text-slate-200">
+            γ = 1 / √(1 - v²/c²) = <span id="formulaGamma" class="text-rose-400 font-extrabold text-base">1.667</span>
+          </div>
+        </div>
+
+        <!-- 公式 2：時間膨脹 -->
+        <div class="bg-slate-950/90 rounded-xl p-3 border border-slate-800 flex flex-col justify-between">
+          <div class="text-slate-400 font-sans text-xs font-bold mb-1">2. 時間膨脹 (單程反彈週期, 設 Δt₀ = 1.00 s)</div>
+          <div class="text-slate-200">
+            Δt = γ · Δt₀ = <span id="formulaTime" class="text-amber-300 font-extrabold text-base">1.67 s</span>
+            <span class="text-xs text-slate-400 font-sans ml-1">(慢 <span id="formulaTimeRatio">1.67</span> 倍)</span>
+          </div>
+        </div>
+
+        <!-- 公式 3：長度收縮 -->
+        <div class="bg-slate-950/90 rounded-xl p-3 border border-slate-800 flex flex-col justify-between">
+          <div class="text-slate-400 font-sans text-xs font-bold mb-1">3. 長度收縮 (設車廂靜止原長 L₀ = 10.0 m)</div>
+          <div class="text-slate-200">
+            L = L₀ / γ = <span id="formulaLength" class="text-cyan-300 font-extrabold text-base">6.00 m</span>
+            <span class="text-xs text-slate-400 font-sans ml-1">(縮為 <span id="formulaLengthPct">60.0</span>%)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 狹義相對論：光子鐘雙視角互動模擬核心引擎
+     * 物理原則：
+     * 1. 畫面上兩視角的光子「絕對像素速率 c_px」嚴格相等！
+     * 2. 車廂組：車廂靜止 (長 L0)，光子純垂直運動 (v_y = c_px)，單程週期 T0 = H / c_px。
+     * 3. 月台組：車廂向右以 v_x = beta * c_px 移動，車長收縮為 L = L0 / gamma；
+     *    光子走斜線，總速率 sqrt(v_x^2 + v_y^2) = c_px，因此垂直分速 v_y = c_px / gamma，
+     *    單程週期自然變為 T = gamma * T0！
+     * ============================================================================
+     */
+
+    // --- 模擬狀態參數 ---
+    const state = {
+      beta: 0.80,             // v / c (0.00 ~ 0.90)
+      gamma: 1 / Math.sqrt(1 - 0.80 * 0.80),
+      isPlaying: true,
+      viewMode: 'C',          // 'A' (車廂), 'B' (月台), 'C' (雙視角對比)
+      showTrail: true,
+      showRestOutline: true,
+      audioEnabled: false,
+
+      // 物理時間與計數
+      elapsedRealTime: 0,     // 真實模擬經過時間 (對應月台座標時間 t，單位：模擬秒)
+      trainBounceCount: 0,    // 車廂組光子反彈次數
+      platformBounceCount: 0, // 月台組光子反彈次數
+
+      // 幾何基準常數 (像素)
+      cPx: 165,               // 光速 c 的螢幕像素速率 (px/s) — 兩視角嚴格一致！
+      mirrorGap: 132,         // 上下兩面鏡子的垂直距離 H (px) -> 單程時間 T0 = 132 / 165 = 0.80s (對應物理 1.00s)
+      baseTrainWidth: 270,    // 車廂靜止原長 L0 (px)
+
+      // 車廂組光子狀態
+      trainPhotonY: 0,        // 相對於下鏡子的高度 [0, mirrorGap]
+      trainDirY: 1,           // 1: 向上, -1: 向下
+      trainFlashTop: 0,       // 上鏡子碰撞閃光強度 (0~1)
+      trainFlashBottom: 0,    // 下鏡子碰撞閃光強度 (0~1)
+      bgScrollX: 0,           // 車廂視角背景月台柱子向左捲動偏移
+
+      // 月台組車廂與光子狀態
+      platTrainX: 160,        // 月台視角中，車廂中心 X 座標
+      platPhotonY: 0,         // 相對於下鏡子的高度 [0, mirrorGap]
+      platDirY: 1,            // 1: 向上, -1: 向下
+      platFlashTop: 0,
+      platFlashBottom: 0,
+
+      // 月台視角軌跡與畢氏三角形記錄
+      platTrailPoints: [],    // 儲存歷史折線頂點 {x, y, isVertex}
+      currentLegStart: null,  // 當前這一段斜邊的起點 {x, y}
+      lastCompletedTri: null  // 最近完成的一段畢氏三角形 {x1, y1, x2, y2}
+    };
+
+    // --- DOM 元素快取 ---
+    const canvasTrain = document.getElementById('canvasTrain');
+    const ctxTrain = canvasTrain.getContext('2d');
+    const canvasPlatform = document.getElementById('canvasPlatform');
+    const ctxPlatform = canvasPlatform.getContext('2d');
+
+    const panelTrain = document.getElementById('panelTrain');
+    const panelPlatform = document.getElementById('panelPlatform');
+    const wrapTrain = document.getElementById('wrapTrain');
+    const wrapPlatform = document.getElementById('wrapPlatform');
+
+    // --- Web Audio API 音效合成器 ---
+    let audioCtx = null;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleAudio() {
+      initAudioContext();
+      state.audioEnabled = !state.audioEnabled;
+      const btn = document.getElementById('btnAudio');
+      const icon = document.getElementById('audioIcon');
+      const label = document.getElementById('audioLabel');
+
+      if (state.audioEnabled) {
+        icon.textContent = '🔊';
+        label.textContent = '節奏音效已開啟';
+        btn.classList.remove('bg-amber-400', 'hover:bg-amber-300', 'pulse-ring');
+        btn.classList.add('bg-cyan-400', 'hover:bg-cyan-300');
+        // 播放一聲提示音確認喇叭正常
+        playDingSound(0.25);
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = '點擊開啟節奏音效';
+        btn.classList.remove('bg-cyan-400', 'hover:bg-cyan-300');
+        btn.classList.add('bg-amber-400', 'hover:bg-amber-300', 'pulse-ring');
+      }
+    }
+
+    /**
+     * 車廂組音效：「叮」聲 (高音 C6 = 1046.5 Hz，清脆短促)
+     */
+    function playDingSound(volumeScale = 1) {
+      if (!state.audioEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1046.5, now); // C6
+        osc.frequency.exponentialRampToValueAtTime(1054, now + 0.14);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22 * volumeScale, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.19);
+      } catch (e) {
+        // 忽略瀏覽器音訊權限例外
+      }
+    }
+
+    /**
+     * 月台組音效：「噹」聲 (中低音 C5 = 523.25 Hz，厚實帶餘韻)
+     */
+    function playDongSound() {
+      if (!state.audioEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+
+        // 基頻正弦波
+        const osc1 = audioCtx.createOscillator();
+        // 泛音三角波增加厚實鐘聲感
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(523.25, now); // C5
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(261.63, now); // C4 低八度共鳴
+
+        const subGain = audioCtx.createGain();
+        subGain.gain.setValueAtTime(0.35, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+
+        osc1.connect(gain);
+        osc2.connect(subGain);
+        subGain.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.46);
+        osc2.stop(now + 0.46);
+      } catch (e) {
+        // 忽略瀏覽器音訊權限例外
+      }
+    }
+
+    // --- 視角模式切換 ---
+    function setViewMode(mode) {
+      state.viewMode = mode;
+
+      // 更新按鈕高亮樣式
+      ['A', 'B', 'C'].forEach((m) => {
+        const btn = document.getElementById('btnMode' + m);
+        if (m === mode) {
+          btn.className = 'mode-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30';
+        } else {
+          btn.className = 'mode-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      });
+
+      // 切換面板顯示與高度
+      if (mode === 'A') {
+        panelTrain.classList.remove('hidden');
+        panelPlatform.classList.add('hidden');
+        wrapTrain.className = 'relative w-full h-[360px] sm:h-[420px] bg-[#060a12]';
+      } else if (mode === 'B') {
+        panelTrain.classList.add('hidden');
+        panelPlatform.classList.remove('hidden');
+        wrapPlatform.className = 'relative w-full h-[360px] sm:h-[420px] bg-[#060a12]';
+        // 規格要求：切換至模式 B 時自動開啟光子路徑軌跡線
+        state.showTrail = true;
+        document.getElementById('chkTrail').checked = true;
+      } else {
+        panelTrain.classList.remove('hidden');
+        panelPlatform.classList.remove('hidden');
+        wrapTrain.className = 'relative w-full h-52 sm:h-60 bg-[#060a12]';
+        wrapPlatform.className = 'relative w-full h-52 sm:h-60 bg-[#060a12]';
+      }
+
+      resizeCanvases();
+    }
+
+    // --- 速度與物理公式更新 ---
+    function updatePhysicsParams(newBeta) {
+      state.beta = Math.max(0, Math.min(0.90, newBeta));
+      state.gamma = 1 / Math.sqrt(1 - state.beta * state.beta);
+
+      // 當速度改變時，若月台光子正在半空中，重設當前三角形起點以保持斜率精準
+      const platWidth = canvasPlatform.width / (window.devicePixelRatio || 1);
+      const platHeight = canvasPlatform.height / (window.devicePixelRatio || 1);
+      if (platHeight > 0) {
+        const bottomY = (platHeight + state.mirrorGap) / 2;
+        const currX = state.platTrainX;
+        const currY = bottomY - state.platPhotonY;
+        if (state.currentLegStart) {
+          state.platTrailPoints.push({ x: currX, y: currY, isVertex: false });
+          state.currentLegStart = { x: currX, y: currY };
+        }
+      }
+
+      updateFormulaUI();
+    }
+
+    function setPresetSpeed(val) {
+      document.getElementById('speedSlider').value = val;
+      updatePhysicsParams(val);
+    }
+
+    function updateFormulaUI() {
+      const bStr = state.beta.toFixed(3) + 'c';
+      const gStr = state.gamma.toFixed(3);
+      const dtStr = state.gamma.toFixed(2);
+      const lenMeters = (10.0 / state.gamma).toFixed(2);
+      const lenPct = (100 / state.gamma).toFixed(1);
+
+      document.getElementById('speedDisplay').textContent = bStr;
+      document.getElementById('gammaDisplay').textContent = gStr;
+      document.getElementById('hudV').textContent = state.beta.toFixed(2) + 'c';
+      document.getElementById('hudGamma').textContent = state.gamma.toFixed(2);
+
+      document.getElementById('formulaGamma').textContent = gStr;
+      document.getElementById('formulaTime').textContent = dtStr + ' s';
+      document.getElementById('formulaTimeRatio').textContent = dtStr;
+      document.getElementById('formulaLength').textContent = lenMeters + ' m';
+      document.getElementById('formulaLengthPct').textContent = lenPct;
+    }
+
+    // --- 播放控制 ---
+    function togglePlayPause() {
+      state.isPlaying = !state.isPlaying;
+      const btn = document.getElementById('btnPlayPause');
+      const icon = document.getElementById('playPauseIcon');
+      const text = document.getElementById('playPauseText');
+
+      if (state.isPlaying) {
+        icon.textContent = '⏸';
+        text.textContent = '暫停模擬';
+        btn.classList.remove('bg-amber-400', 'hover:bg-amber-300');
+        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
+      } else {
+        icon.textContent = '▶';
+        text.textContent = '繼續播放';
+        btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400');
+        btn.classList.add('bg-amber-400', 'hover:bg-amber-300');
+      }
+    }
+
+    function stepSimulation(dt) {
+      if (state.isPlaying) {
+        togglePlayPause();
+      }
+      advancePhysics(dt);
+      renderAll();
+    }
+
+    function resetSimulation() {
+      state.elapsedRealTime = 0;
+      state.trainBounceCount = 0;
+      state.platformBounceCount = 0;
+
+      state.trainPhotonY = 0;
+      state.trainDirY = 1;
+      state.trainFlashTop = 0;
+      state.trainFlashBottom = 0;
+      state.bgScrollX = 0;
+
+      state.platTrainX = 160;
+      state.platPhotonY = 0;
+      state.platDirY = 1;
+      state.platFlashTop = 0;
+      state.platFlashBottom = 0;
+
+      const platHeight = canvasPlatform.height / (window.devicePixelRatio || 1) || 240;
+      const bottomY = (platHeight + state.mirrorGap) / 2;
+      state.platTrailPoints = [{ x: state.platTrainX, y: bottomY, isVertex: true }];
+      state.currentLegStart = { x: state.platTrainX, y: bottomY };
+      state.lastCompletedTri = null;
+
+      updateClocksUI();
+      renderAll();
+    }
+
+    function toggleVisualOptions() {
+      state.showTrail = document.getElementById('chkTrail').checked;
+      state.showRestOutline = document.getElementById('chkRestOutline').checked;
+      if (!state.isPlaying) renderAll();
+    }
+
+    // --- 畫布自適應尺寸 ---
+    function resizeCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      [
+        { wrap: wrapTrain, canvas: canvasTrain },
+        { wrap: wrapPlatform, canvas: canvasPlatform }
+      ].forEach(({ wrap, canvas }) => {
+        if (!wrap.offsetParent && wrap.clientWidth === 0) return;
+        const rect = wrap.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(180, Math.floor(rect.height * dpr));
+      });
+      if (!state.isPlaying) renderAll();
+    }
+
+    // --- 核心物理步進邏輯 ---
+    function advancePhysics(dt) {
+      // 單程標準時間 T0_real = mirrorGap / cPx (對應物理顯示 1.00 秒)
+      const T0_real = state.mirrorGap / state.cPx;
+      const timeScaleToPhysicsSec = 1.0 / T0_real;
+
+      state.elapsedRealTime += dt;
+
+      // 1. 更新車廂組 (Train Frame)
+      // 光子以恆定像素速率 cPx 垂直移動
+      state.trainPhotonY += state.trainDirY * state.cPx * dt;
+      // 背景月台向左移動 (速率 = beta * cPx)
+      state.bgScrollX = (state.bgScrollX - state.beta * state.cPx * dt) % 160;
+
+      // 檢查車廂組上下鏡面反彈
+      if (state.trainPhotonY >= state.mirrorGap) {
+        const overshoot = state.trainPhotonY - state.mirrorGap;
+        state.trainPhotonY = state.mirrorGap - overshoot;
+        state.trainDirY = -1;
+        state.trainBounceCount++;
+        state.trainFlashTop = 1.0;
+        if (state.viewMode !== 'B') playDingSound();
+      } else if (state.trainPhotonY <= 0) {
+        const overshoot = -state.trainPhotonY;
+        state.trainPhotonY = overshoot;
+        state.trainDirY = 1;
+        state.trainBounceCount++;
+        state.trainFlashBottom = 1.0;
+        if (state.viewMode !== 'B') playDingSound();
+      }
+
+      // 2. 更新月台組 (Platform Frame)
+      // 車廂向右移動：v_x = beta * cPx
+      const vx = state.beta * state.cPx;
+      // 光子總速率必須為 cPx，故垂直分速 vy = sqrt(cPx^2 - vx^2) = cPx / gamma
+      const vy = state.cPx / state.gamma;
+
+      const platW = canvasPlatform.width / (window.devicePixelRatio || 1) || 800;
+      const platH = canvasPlatform.height / (window.devicePixelRatio || 1) || 240;
+      const bottomY = (platH + state.mirrorGap) / 2;
+
+      state.platTrainX += vx * dt;
+      state.platPhotonY += state.platDirY * vy * dt;
+
+      // 當車廂駛出右側邊界時，從左側重新進入並重置軌跡以免拉出橫跨全螢幕的斷線
+      const margin = state.baseTrainWidth * 0.6;
+      if (state.platTrainX > platW + margin) {
+        state.platTrainX = -margin;
+        const resetY = bottomY - state.platPhotonY;
+        state.platTrailPoints = [{ x: state.platTrainX, y: resetY, isVertex: false }];
+        state.currentLegStart = { x: state.platTrainX, y: resetY };
+        state.lastCompletedTri = null;
+      }
+
+      // 檢查月台組上下鏡面反彈
+      if (state.platPhotonY >= state.mirrorGap) {
+        const overshoot = state.platPhotonY - state.mirrorGap;
+        state.platPhotonY = state.mirrorGap - overshoot;
+        state.platDirY = -1;
+        state.platformBounceCount++;
+        state.platFlashTop = 1.0;
+
+        const hitPoint = { x: state.platTrainX, y: bottomY - state.mirrorGap, isVertex: true };
+        if (state.currentLegStart) {
+          state.lastCompletedTri = {
+            x1: state.currentLegStart.x,
+            y1: state.currentLegStart.y,
+            x2: hitPoint.x,
+            y2: hitPoint.y
+          };
+        }
+        state.platTrailPoints.push(hitPoint);
+        state.currentLegStart = { x: hitPoint.x, y: hitPoint.y };
+
+        if (state.viewMode !== 'A') playDongSound();
+      } else if (state.platPhotonY <= 0) {
+        const overshoot = -state.platPhotonY;
+        state.platPhotonY = overshoot;
+        state.platDirY = 1;
+        state.platformBounceCount++;
+        state.platFlashBottom = 1.0;
+
+        const hitPoint = { x: state.platTrainX, y: bottomY, isVertex: true };
+        if (state.currentLegStart) {
+          state.lastCompletedTri = {
+            x1: state.currentLegStart.x,
+            y1: state.currentLegStart.y,
+            x2: hitPoint.x,
+            y2: hitPoint.y
+          };
+        }
+        state.platTrailPoints.push(hitPoint);
+        state.currentLegStart = { x: hitPoint.x, y: hitPoint.y };
+
+        if (state.viewMode !== 'A') playDongSound();
+      }
+
+      // 限制歷史軌跡頂點數量
+      if (state.platTrailPoints.length > 24) {
+        state.platTrailPoints.shift();
+      }
+
+      // 閃光衰減
+      state.trainFlashTop = Math.max(0, state.trainFlashTop - dt * 3.5);
+      state.trainFlashBottom = Math.max(0, state.trainFlashBottom - dt * 3.5);
+      state.platFlashTop = Math.max(0, state.platFlashTop - dt * 3.5);
+      state.platFlashBottom = Math.max(0, state.platFlashBottom - dt * 3.5);
+
+      updateClocksUI(timeScaleToPhysicsSec);
+    }
+
+    function updateClocksUI(scale) {
+      if (!scale) {
+        const T0_real = state.mirrorGap / state.cPx;
+        scale = 1.0 / T0_real;
+      }
+      // 車廂組原時 τ（1 次反彈 = 1.00 s）
+      const trainProperSec = state.elapsedRealTime * scale;
+      // 月台組座標時間 t（同步流逝，故單次反彈耗時 γ 秒）
+      const platCoordSec = state.elapsedRealTime * scale;
+      // 月台觀測到的「移動光鐘時間讀數」τ' = t / γ（慢 γ 倍）
+      const platMovingClockSec = platCoordSec / state.gamma;
+
+      document.getElementById('clockTrain').textContent = trainProperSec.toFixed(2) + ' s';
+      document.getElementById('bounceTrain').textContent = state.trainBounceCount;
+
+      document.getElementById('clockPlatform').textContent = platMovingClockSec.toFixed(2) + ' s';
+      document.getElementById('coordTimePlatform').textContent = platCoordSec.toFixed(2) + ' s';
+      document.getElementById('bouncePlatform').textContent = state.platformBounceCount;
+    }
+
+    // --- 繪圖輔助函式 ---
+    function drawTrainCar(ctx, centerX, centerY, width, height, labelText, accentColor) {
+      const x = centerX - width / 2;
+      const y = centerY - height / 2;
+      const radius = 16;
+
+      ctx.save();
+      // 車廂外殼陰影與漸層
+      const grad = ctx.createLinearGradient(x, y, x, y + height);
+      grad.addColorStop(0, 'rgba(30, 41, 59, 0.88)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0.94)');
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, radius);
+      ctx.fill();
+      ctx.stroke();
+
+      // 車頭流線裝飾條
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(x + 8, y + height * 0.45, width - 16, 6);
+      ctx.globalAlpha = 1.0;
+
+      // 車輪
+      const wheelY = y + height + 7;
+      const wheelOffset = Math.min(width * 0.28, 65);
+      [-wheelOffset, wheelOffset].forEach((dx) => {
+        ctx.beginPath();
+        ctx.arc(centerX + dx, wheelY, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#475569';
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // 車廂上方標籤
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.fillStyle = accentColor;
+      ctx.textAlign = 'center';
+      ctx.fillText(labelText, centerX, y - 10);
+
+      ctx.restore();
+    }
+
+    function drawMirrorsAndPhoton(ctx, centerX, bottomY, topY, photonX, photonY, flashTop, flashBottom, mirrorWidth) {
+      const halfW = Math.min(mirrorWidth * 0.35, 42);
+
+      // 上鏡子
+      ctx.save();
+      ctx.fillStyle = flashTop > 0 ? `rgba(250, 204, 21, ${0.4 + flashTop * 0.6})` : '#38bdf8';
+      ctx.shadowColor = flashTop > 0 ? '#facc15' : '#38bdf8';
+      ctx.shadowBlur = flashTop > 0 ? 18 : 6;
+      ctx.fillRect(centerX - halfW, topY - 5, halfW * 2, 5);
+
+      // 下鏡子
+      ctx.fillStyle = flashBottom > 0 ? `rgba(250, 204, 21, ${0.4 + flashBottom * 0.6})` : '#38bdf8';
+      ctx.shadowColor = flashBottom > 0 ? '#facc15' : '#38bdf8';
+      ctx.shadowBlur = flashBottom > 0 ? 18 : 6;
+      ctx.fillRect(centerX - halfW, bottomY, halfW * 2, 5);
+      ctx.restore();
+
+      // 碰撞擴散波紋
+      if (flashTop > 0.05) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(centerX, topY, (1 - flashTop) * 28 + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${flashTop * 0.8})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (flashBottom > 0.05) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(centerX, bottomY, (1 - flashBottom) * 28 + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${flashBottom * 0.8})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 亮黃色光子球體 (Core + Glow)
+      ctx.save();
+      const glow = ctx.createRadialGradient(photonX, photonY, 1, photonX, photonY, 16);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(0.3, '#fde047');
+      glow.addColorStop(0.7, 'rgba(250, 204, 21, 0.35)');
+      glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(photonX, photonY, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(photonX, photonY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // --- 繪製車廂組視角 (Canvas A) ---
+    function renderTrainView() {
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvasTrain.width / dpr;
+      const H = canvasTrain.height / dpr;
+
+      ctxTrain.save();
+      ctxTrain.scale(dpr, dpr);
+      ctxTrain.clearRect(0, 0, W, H);
+
+      const centerX = W / 2;
+      const centerY = H / 2;
+      const bottomY = centerY + state.mirrorGap / 2;
+      const topY = centerY - state.mirrorGap / 2;
+      const trackY = centerY + (state.mirrorGap + 36) / 2 + 15;
+
+      // 1. 繪製向後飛逝的月台背景立柱與速度線 (展現車廂在高速前進)
+      ctxTrain.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctxTrain.lineWidth = 2;
+      const spacing = 160;
+      for (let x = state.bgScrollX; x < W + spacing; x += spacing) {
+        if (x < -20) continue;
+        ctxTrain.beginPath();
+        ctxTrain.moveTo(x, 18);
+        ctxTrain.lineTo(x, trackY);
+        ctxTrain.stroke();
+
+        // 月台距離標牌
+        ctxTrain.fillStyle = 'rgba(71, 85, 105, 0.5)';
+        ctxTrain.fillRect(x - 14, 26, 28, 12);
+      }
+
+      // 2. 繪製軌道
+      ctxTrain.strokeStyle = '#334155';
+      ctxTrain.lineWidth = 3;
+      ctxTrain.beginPath();
+      ctxTrain.moveTo(0, trackY);
+      ctxTrain.lineTo(W, trackY);
+      ctxTrain.stroke();
+
+      // 3. 繪製靜止車廂 (原長 L0)
+      const carHeight = state.mirrorGap + 36;
+      drawTrainCar(ctxTrain, centerX, centerY, state.baseTrainWidth, carHeight, `車廂原長 L₀ (靜止參考系)`, '#22d3ee');
+
+      // 4. 若開啟軌跡線，繪製垂直光路
+      if (state.showTrail) {
+        ctxTrain.save();
+        ctxTrain.setLineDash([5, 5]);
+        ctxTrain.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+        ctxTrain.lineWidth = 2;
+        ctxTrain.beginPath();
+        ctxTrain.moveTo(centerX, topY);
+        ctxTrain.lineTo(centerX, bottomY);
+        ctxTrain.stroke();
+
+        // 標註高度 H = c·Δt₀
+        ctxTrain.fillStyle = '#67e8f9';
+        ctxTrain.font = 'bold 12px "JetBrains Mono", monospace';
+        ctxTrain.textAlign = 'left';
+        ctxTrain.fillText('H = c·Δt₀', centerX + 12, centerY + 4);
+        ctxTrain.restore();
+      }
+
+      // 5. 繪製鏡子與垂直彈跳的光子
+      const photonY = bottomY - state.trainPhotonY;
+      drawMirrorsAndPhoton(
+        ctxTrain,
+        centerX,
+        bottomY,
+        topY,
+        centerX,
+        photonY,
+        state.trainFlashTop,
+        state.trainFlashBottom,
+        state.baseTrainWidth
+      );
+
+      // 6. 左下角速率提示
+      ctxTrain.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctxTrain.font = '12px "Noto Sans TC", sans-serif';
+      ctxTrain.textAlign = 'left';
+      ctxTrain.fillText(`光速 = c (垂直路徑最短，反彈頻率快)`, 14, H - 12);
+
+      ctxTrain.restore();
+    }
+
+    // --- 繪製月台組視角 (Canvas B) ---
+    function renderPlatformView() {
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvasPlatform.width / dpr;
+      const H = canvasPlatform.height / dpr;
+
+      ctxPlatform.save();
+      ctxPlatform.scale(dpr, dpr);
+      ctxPlatform.clearRect(0, 0, W, H);
+
+      const centerY = H / 2;
+      const bottomY = centerY + state.mirrorGap / 2;
+      const topY = centerY - state.mirrorGap / 2;
+      const trackY = centerY + (state.mirrorGap + 36) / 2 + 15;
+
+      // 1. 繪製靜止的月台立柱與刻度尺
+      ctxPlatform.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctxPlatform.lineWidth = 2;
+      for (let x = 80; x < W; x += 160) {
+        ctxPlatform.beginPath();
+        ctxPlatform.moveTo(x, 18);
+        ctxPlatform.lineTo(x, trackY);
+        ctxPlatform.stroke();
+
+        ctxPlatform.fillStyle = 'rgba(100, 116, 139, 0.45)';
+        ctxPlatform.font = '10px "JetBrains Mono", monospace';
+        ctxPlatform.textAlign = 'center';
+        ctxPlatform.fillText(`月台標記`, x, 24);
+      }
+
+      // 2. 繪製軌道
+      ctxPlatform.strokeStyle = '#334155';
+      ctxPlatform.lineWidth = 3;
+      ctxPlatform.beginPath();
+      ctxPlatform.moveTo(0, trackY);
+      ctxPlatform.lineTo(W, trackY);
+      ctxPlatform.stroke();
+
+      // 3. 計算長度收縮後的車廂寬度 L = L0 / gamma
+      const contractedWidth = state.baseTrainWidth / state.gamma;
+      const carHeight = state.mirrorGap + 36;
+      const trainX = state.platTrainX;
+
+      // 4. 若開啟「原長虛線外框 (L0)」，在車廂周圍繪製原本未收縮的虛線外框
+      if (state.showRestOutline && state.beta > 0.01) {
+        ctxPlatform.save();
+        const restX = trainX - state.baseTrainWidth / 2;
+        const restY = centerY - carHeight / 2;
+        ctxPlatform.setLineDash([6, 5]);
+        ctxPlatform.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+        ctxPlatform.lineWidth = 1.8;
+        ctxPlatform.beginPath();
+        ctxPlatform.roundRect(restX, restY, state.baseTrainWidth, carHeight, 16);
+        ctxPlatform.stroke();
+
+        // 標註原長 L0 虛線框說明
+        ctxPlatform.fillStyle = 'rgba(34, 211, 238, 0.85)';
+        ctxPlatform.font = '11px "Noto Sans TC", sans-serif';
+        ctxPlatform.textAlign = 'right';
+        ctxPlatform.fillText('原長 L₀ 虛線框', restX + state.baseTrainWidth, restY - 10);
+        ctxPlatform.restore();
+      }
+
+      // 5. 繪製長度收縮後的車廂
+      const carLabel = state.beta > 0.01
+        ? `收縮車長 L = ${(100 / state.gamma).toFixed(0)}% L₀`
+        : `車廂靜止 L = L₀`;
+      drawTrainCar(ctxPlatform, trainX, centerY, contractedWidth, carHeight, carLabel, '#fbbf24');
+
+      // 6. 繪製光子運動軌跡線與畢氏定理三角形
+      const photonY = bottomY - state.platPhotonY;
+      if (state.showTrail) {
+        ctxPlatform.save();
+
+        // 繪製過去的折線殘影
+        if (state.platTrailPoints.length > 0) {
+          ctxPlatform.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+          ctxPlatform.lineWidth = 2.5;
+          ctxPlatform.beginPath();
+          ctxPlatform.moveTo(state.platTrailPoints[0].x, state.platTrailPoints[0].y);
+          for (let i = 1; i < state.platTrailPoints.length; i++) {
+            ctxPlatform.lineTo(state.platTrailPoints[i].x, state.platTrailPoints[i].y);
+          }
+          ctxPlatform.lineTo(trainX, photonY);
+          ctxPlatform.stroke();
+        }
+
+        // 繪製「當前正在行進的畢氏三角形」輔助線 (當 v > 0 時)
+        if (state.currentLegStart && state.beta > 0.02) {
+          const sx = state.currentLegStart.x;
+          const sy = state.currentLegStart.y;
+          const ex = trainX;
+          const ey = photonY;
+
+          if (Math.abs(ex - sx) > 6) {
+            // (a) 水平邊 v·Δt (橘紅色虛線)
+            ctxPlatform.setLineDash([4, 4]);
+            ctxPlatform.strokeStyle = '#fb7185';
+            ctxPlatform.lineWidth = 2;
+            ctxPlatform.beginPath();
+            ctxPlatform.moveTo(sx, sy);
+            ctxPlatform.lineTo(ex, sy);
+            ctxPlatform.stroke();
+
+            // (b) 垂直邊 H = c·Δt₀ (青色虛線)
+            ctxPlatform.strokeStyle = '#22d3ee';
+            ctxPlatform.beginPath();
+            ctxPlatform.moveTo(ex, sy);
+            ctxPlatform.lineTo(ex, ey);
+            ctxPlatform.stroke();
+
+            // (c) 直角符號
+            const sq = 8;
+            const dirX = ex > sx ? -1 : 1;
+            const dirY = ey > sy ? -1 : 1;
+            ctxPlatform.setLineDash([]);
+            ctxPlatform.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+            ctxPlatform.lineWidth = 1.2;
+            ctxPlatform.strokeRect(
+              dirX < 0 ? ex - sq : ex,
+              dirY < 0 ? sy - sq : sy,
+              sq,
+              sq
+            );
+
+            // (d) 高亮當前斜邊 c·Δt
+            ctxPlatform.strokeStyle = '#facc15';
+            ctxPlatform.lineWidth = 3;
+            ctxPlatform.beginPath();
+            ctxPlatform.moveTo(sx, sy);
+            ctxPlatform.lineTo(ex, ey);
+            ctxPlatform.stroke();
+
+            // (e) 幾何邊長文字標註 (在暫停或水平距離足夠時顯示，方便老師講解)
+            if (Math.abs(ex - sx) > 35) {
+              ctxPlatform.font = 'bold 11px "JetBrains Mono", monospace';
+              // 水平邊標籤 v·Δt
+              ctxPlatform.fillStyle = '#fda4af';
+              ctxPlatform.textAlign = 'center';
+              const vLabelY = sy === bottomY ? sy + 16 : sy - 8;
+              ctxPlatform.fillText('v·Δt', (sx + ex) / 2, vLabelY);
+
+              // 斜邊標籤 c·Δt
+              ctxPlatform.fillStyle = '#fde047';
+              ctxPlatform.textAlign = 'right';
+              ctxPlatform.fillText('c·Δt', (sx + ex) / 2 - 6, (sy + ey) / 2);
+            }
+          }
+        }
+
+        ctxPlatform.restore();
+      }
+
+      // 7. 繪製鏡子與斜向移動的光子
+      drawMirrorsAndPhoton(
+        ctxPlatform,
+        trainX,
+        bottomY,
+        topY,
+        trainX,
+        photonY,
+        state.platFlashTop,
+        state.platFlashBottom,
+        contractedWidth
+      );
+
+      // 8. 左下角物理提示
+      ctxPlatform.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctxPlatform.font = '12px "Noto Sans TC", sans-serif';
+      ctxPlatform.textAlign = 'left';
+      ctxPlatform.fillText(`光速仍為 c (斜邊路徑較長，反彈週期變長為 γ·Δt₀)`, 14, H - 12);
+
+      ctxPlatform.restore();
+    }
+
+    function renderAll() {
+      if (state.viewMode !== 'B') renderTrainView();
+      if (state.viewMode !== 'A') renderPlatformView();
+    }
+
+    // --- 主動畫迴圈 ---
+    let lastTimestamp = null;
+    function animationLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      // 限制單幀最大 dt 為 0.05s，避免切換分頁後產生巨大跳躍
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      if (state.isPlaying) {
+        advancePhysics(dt);
+      }
+      renderAll();
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    // --- 事件監聽初始化 ---
+    document.getElementById('speedSlider').addEventListener('input', (e) => {
+      updatePhysicsParams(parseFloat(e.target.value));
+    });
+
+    // 鍵盤空白鍵快速播放/暫停（方便老師拿簡報筆或鍵盤上課）
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault();
+        togglePlayPause();
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvases);
+
+    window.onload = function () {
+      updatePhysicsParams(0.80);
+      setViewMode('C');
+      resetSimulation();
+      requestAnimationFrame(animationLoop);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>同時相對性：愛因斯坦火車與閃電思想實驗</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入繁體中文字體 Noto Sans TC 與等寬字體 JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        cyber: {
+                            bg: '#070b14',
+                            panel: '#0f172a',
+                            border: '#1e293b',
+                            cyan: '#06b6d4',
+                            amber: '#f59e0b',
+                            purple: '#a855f7',
+                            emerald: '#10b981'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自訂深色科技風格與發光特效 */
+        body {
+            background-color: #070b14;
+            color: #e2e8f0;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.08) 0%, transparent 40%);
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .neon-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.35);
+        }
+
+        .neon-amber {
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+        }
+
+        /* 自訂滑桿樣式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1e293b;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #0f172a;
+            margin-top: -7px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+
+        /* 時間軸滑桿特別樣式 */
+        #timeScrubber::-webkit-slider-thumb {
+            background: #a855f7;
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- 頂部標題列 -->
+    <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <!-- 閃電與相對論圖示 SVG -->
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-wide text-slate-100 flex items-center gap-2">
+                        同時相對性模擬器
+                        <span class="hidden sm:inline-block text-xs font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+                            狹義相對論
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-400">愛因斯坦火車與閃電思想實驗（光速不變原理 $c = \text{const}$）</p>
+                </div>
+            </div>
+
+            <!-- 物理參數即時讀數徽章 -->
+            <div class="flex items-center gap-2 sm:gap-3 text-xs font-mono">
+                <div class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-1.5">
+                    <span class="text-slate-400">相對速度:</span>
+                    <span id="badgeBeta" class="text-cyan-400 font-bold">v = 0.50c</span>
+                </div>
+                <div class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-1.5">
+                    <span class="text-slate-400">勞侖茲因子:</span>
+                    <span id="badgeGamma" class="text-purple-400 font-bold">γ = 1.155</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col gap-5">
+
+        <!-- 1. 互動控制面板（參考系切換 + 速度調整 + 播放控制） -->
+        <section class="glass-panel rounded-2xl p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            
+            <!-- 參考系切換開關 (4 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-1.5">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    選擇觀察者參考系
+                </span>
+                <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-950/90 border border-slate-800">
+                    <button id="btnFramePlatform" type="button"
+                        class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                        月台視角 (月台靜止)
+                    </button>
+                    <button id="btnFrameTrain" type="button"
+                        class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        火車視角 (火車靜止)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 火車速度滑桿 (4 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-1.5 px-1">
+                <div class="flex justify-between items-center">
+                    <label for="velocitySlider" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                        火車相對速度 ($v$)
+                    </label>
+                    <span id="velocityValueText" class="text-sm font-mono font-bold text-cyan-400">0.50 c</span>
+                </div>
+                <div class="flex items-center gap-3 py-1">
+                    <span class="text-xs font-mono text-slate-500">0c</span>
+                    <input id="velocitySlider" type="range" min="0" max="0.80" step="0.05" value="0.50" class="w-full">
+                    <span class="text-xs font-mono text-slate-500">0.8c</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-500">
+                    <span>經典牛頓極限 (v ≈ 0)</span>
+                    <span>顯著相對論效應 (0.8c)</span>
+                </div>
+            </div>
+
+            <!-- 播放與單步控制按鈕 (4 cols) -->
+            <div class="lg:col-span-4 flex flex-col gap-1.5">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">模擬時間控制</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btnPlayPause" type="button"
+                        class="flex-1 min-w-[105px] py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-lg shadow-cyan-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+                        <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                        <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                        </svg>
+                        <span id="textPlayPause">開始模擬</span>
+                    </button>
+
+                    <button id="btnSlowMo" type="button" title="切換 0.25x 慢動作模式"
+                        class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all active:scale-95 flex items-center gap-1.5">
+                        <span id="slowMoDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                        <span>慢動作</span>
+                    </button>
+
+                    <button id="btnStep" type="button" title="單步前進一小格時間"
+                        class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all active:scale-95 flex items-center gap-1">
+                        <svg class="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                        </svg>
+                        <span>單步</span>
+                    </button>
+
+                    <button id="btnReset" type="button" title="重置模擬"
+                        class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800/90 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-800/60 text-slate-300 border border-slate-700 transition-all active:scale-95 flex items-center gap-1">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>重置</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. HTML5 Canvas 物理模擬視覺區 -->
+        <section class="glass-panel rounded-2xl overflow-hidden flex flex-col relative">
+            <!-- 畫布頂部狀態浮動列 -->
+            <div class="px-4 py-2.5 bg-slate-950/80 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-3">
+                    <span id="frameIndicatorBadge" class="px-2.5 py-1 rounded-md font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                        當前參考系：月台靜止參考系 (S)
+                    </span>
+                    <span class="text-slate-400 hidden sm:inline">光波傳播速度恆為 <strong class="text-yellow-300 font-mono">c</strong>（各向同性）</span>
+                </div>
+                <div class="flex items-center gap-4 font-mono">
+                    <span class="text-slate-400">座標時間: <strong id="canvasClockText" class="text-purple-300 text-sm">t = -0.30 s</strong></span>
+                </div>
+            </div>
+
+            <!-- 響應式 Canvas 容器 -->
+            <div id="canvasContainer" class="w-full h-[340px] sm:h-[400px] lg:h-[430px] relative bg-[#050811]">
+                <canvas id="simCanvas"></canvas>
+            </div>
+
+            <!-- 底部手動時間軸拖曳條 (Scrubber) -->
+            <div class="px-4 py-3 bg-slate-950/90 border-t border-slate-800/80 flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-400 whitespace-nowrap">時間軸拖曳:</span>
+                <input id="timeScrubber" type="range" min="-1" max="2.5" step="0.005" value="-0.3" class="w-full">
+                <span id="scrubberPercent" class="text-xs font-mono text-slate-400 w-12 text-right">0%</span>
+            </div>
+        </section>
+
+        <!-- 3. 事件時間軸與即時狀態提示燈 -->
+        <section class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    關鍵物理事件發生順序與即時狀態
+                </h2>
+                <span id="orderSummaryBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    等待事件觸發...
+                </span>
+            </div>
+
+            <!-- 四大關鍵事件狀態卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- 事件 1: 右側閃電發生 -->
+                <div id="cardEventRightStrike" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 transition-all duration-300 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-300 flex items-center gap-2">
+                            <span id="ledRightStrike" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all"></span>
+                            右側閃電發生 (車頭端)
+                        </span>
+                        <span id="orderRightStrike" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">--</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="statusRightStrike" class="text-xs text-slate-500">尚未發生</span>
+                        <span id="timeRightStrike" class="text-xs font-mono text-slate-400">t = 0.00s</span>
+                    </div>
+                </div>
+
+                <!-- 事件 2: 左側閃電發生 -->
+                <div id="cardEventLeftStrike" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 transition-all duration-300 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-300 flex items-center gap-2">
+                            <span id="ledLeftStrike" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all"></span>
+                            左側閃電發生 (車尾端)
+                        </span>
+                        <span id="orderLeftStrike" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">--</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="statusLeftStrike" class="text-xs text-slate-500">尚未發生</span>
+                        <span id="timeLeftStrike" class="text-xs font-mono text-slate-400">t = 0.00s</span>
+                    </div>
+                </div>
+
+                <!-- 事件 3: 火車觀察者收到光線 -->
+                <div id="cardEventTrainObs" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 transition-all duration-300 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-amber-300/90 flex items-center gap-2">
+                            <span id="ledTrainObs" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all"></span>
+                            火車觀察者收到光線
+                        </span>
+                        <span id="orderTrainObs" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">--</span>
+                    </div>
+                    <div class="flex flex-col gap-0.5 mt-1">
+                        <span id="statusTrainObs" class="text-xs text-slate-500">等待光波抵達...</span>
+                        <span id="timeTrainObs" class="text-[11px] font-mono text-slate-400">右光: -- | 左光: --</span>
+                    </div>
+                </div>
+
+                <!-- 事件 4: 月台觀察者收到光線 -->
+                <div id="cardEventPlatformObs" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 transition-all duration-300 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-cyan-300/90 flex items-center gap-2">
+                            <span id="ledPlatformObs" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-all"></span>
+                            月台觀察者收到光線
+                        </span>
+                        <span id="orderPlatformObs" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">--</span>
+                    </div>
+                    <div class="flex flex-col gap-0.5 mt-1">
+                        <span id="statusPlatformObs" class="text-xs text-slate-500">等待光波抵達...</span>
+                        <span id="timePlatformObs" class="text-[11px] font-mono text-slate-400">左右光同時: --</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 物理原理解析說明框 -->
+            <div id="physicsExplanationBox" class="p-3.5 rounded-xl bg-cyan-950/25 border border-cyan-500/25 text-xs sm:text-sm text-slate-300 leading-relaxed flex items-start gap-3">
+                <svg class="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div id="physicsExplanationText">
+                    <!-- 動態填入對應視角的物理原理解析 -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 同時相對性（愛因斯坦火車與閃電思想實驗）物理引擎與渲染器
+         * ----------------------------------------------------------------------------
+         * 物理模型完全遵循狹義相對論勞侖茲變換 (Lorentz Transformation)：
+         * 1. 設光速 c = 1 (模擬單位：1 單位時間 = 1.0 秒，1 單位長度 = L_0)
+         * 2. 在月台參考系 S 中：
+         *    - 月台靜止，月台觀察者位於 x = 0。
+         *    - 火車以速度 v = βc 向右行駛，火車觀察者位置 x_T(t) = v * t。
+         *    - 當 t = 0 時，火車中央與月台中央重合 (x = 0, x' = 0)。
+         *    - 此瞬間 (t = 0)，月台左右兩端 (x = -L, x = +L) 同時劈下閃電，並恰好擊中火車頭尾。
+         *    - 因勞侖茲長度收縮，火車在自身靜止系中的半長為 L' = γ * L。
+         * 3. 透過勞侖茲變換切換至火車參考系 S' (x' = γ(x - vt), t' = γ(t - vx/c²))：
+         *    - 火車靜止 (x'_T = 0)，火車兩端固定於 x' = ±L'。
+         *    - 月台以速度 v 向左移動 (x'_P(t') = -v * t')，月台半長收縮為 L / γ。
+         *    - 右側閃電發生於 t'_R = -γ * β * L / c < 0 (比中央對齊更早發生！)。
+         *    - 左側閃電發生於 t'_L = +γ * β * L / c > 0 (比中央對齊更晚發生！)。
+         *    - 光速在兩個參考系中皆恆為 c，因此火車觀察者依然先收到右側光波，
+         *      而月台觀察者依然同時收到左右兩側光波！
+         * ============================================================================
+         */
+
+        // --- 狀態與常數定義 ---
+        const state = {
+            frame: 'platform',      // 'platform' (月台視角) 或 'train' (火車視角)
+            beta: 0.50,             // v / c (0.00 ~ 0.80)
+            isPlaying: false,       // 是否正在播放
+            isSlowMo: false,        // 是否開啟慢動作 (0.25x)
+            simTime: -0.35,         // 當前參考系的座標時間 (t 或 t'，單位：秒，設 L/c = 1.0s)
+            minTime: -0.60,         // 時間軸起點
+            maxTime: 2.20,          // 時間軸終點
+            lastFrameTimestamp: null,
+            lightningBolts: {       // 儲存閃電的隨機折線路徑，避免每幀閃爍過快
+                left: [],
+                right: []
+            },
+            eventSequence: []       // 記錄已發生事件的先後順序
+        };
+
+        // 物理單位基準：設在月台參考系中，月台半長 L = 1.0 光秒 (c = 1.0)
+        const L_PLATFORM = 1.0;
+        const C_SPEED = 1.0;
+
+        // --- DOM 元素參照 ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+
+        const btnFramePlatform = document.getElementById('btnFramePlatform');
+        const btnFrameTrain = document.getElementById('btnFrameTrain');
+        const velocitySlider = document.getElementById('velocitySlider');
+        const velocityValueText = document.getElementById('velocityValueText');
+        const badgeBeta = document.getElementById('badgeBeta');
+        const badgeGamma = document.getElementById('badgeGamma');
+
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const iconPlay = document.getElementById('iconPlay');
+        const iconPause = document.getElementById('iconPause');
+        const textPlayPause = document.getElementById('textPlayPause');
+        const btnSlowMo = document.getElementById('btnSlowMo');
+        const slowMoDot = document.getElementById('slowMoDot');
+        const btnStep = document.getElementById('btnStep');
+        const btnReset = document.getElementById('btnReset');
+
+        const timeScrubber = document.getElementById('timeScrubber');
+        const scrubberPercent = document.getElementById('scrubberPercent');
+        const frameIndicatorBadge = document.getElementById('frameIndicatorBadge');
+        const canvasClockText = document.getElementById('canvasClockText');
+        const orderSummaryBadge = document.getElementById('orderSummaryBadge');
+        const physicsExplanationText = document.getElementById('physicsExplanationText');
+
+        // --- 物理計算核心函式 ---
+
+        /**
+         * 計算勞侖茲因子 γ = 1 / sqrt(1 - β²)
+         */
+        function getGamma(beta) {
+            return 1 / Math.sqrt(1 - beta * beta);
+        }
+
+        /**
+         * 計算當前參數下，兩個參考系中的所有關鍵事件時空座標
+         */
+        function computePhysicsEvents() {
+            const beta = state.beta;
+            const gamma = getGamma(beta);
+            const L = L_PLATFORM;
+            const L_prime = gamma * L; // 火車靜止系中的半長
+
+            // 1. 月台參考系 (S) 事件時間 (t)
+            const platformEvents = {
+                tLeftStrike: 0.0,
+                tRightStrike: 0.0,
+                tTrainRightRecv: L / (C_SPEED * (1 + beta)),
+                tPlatformBothRecv: L / C_SPEED,
+                tTrainLeftRecv: L / (C_SPEED * (1 - beta)),
+                xLeftStrike: -L,
+                xRightStrike: +L,
+                trainHalfLen: L,           // 移動火車在月台系收縮後的半長
+                platformHalfLen: L         // 月台靜止半長
+            };
+
+            // 2. 火車參考系 (S') 事件時間 (t') - 經由勞侖茲變換求得
+            const trainEvents = {
+                tRightStrike: -gamma * beta * L / C_SPEED,  // 右側閃電較早發生 (t' < 0)
+                tLeftStrike: +gamma * beta * L / C_SPEED,   // 左側閃電較晚發生 (t' > 0)
+                tTrainRightRecv: gamma * L * (1 - beta) / C_SPEED,
+                tPlatformBothRecv: gamma * L / C_SPEED,
+                tTrainLeftRecv: gamma * L * (1 + beta) / C_SPEED,
+                xRightStrike: +L_prime,
+                xLeftStrike: -L_prime,
+                trainHalfLen: L_prime,     // 火車靜止半長
+                platformHalfLen: L / gamma // 移動月台在火車系收縮後的半長
+            };
+
+            return { beta, gamma, platformEvents, trainEvents };
+        }
+
+        /**
+         * 根據當前速度動態調整時間軸範圍，確保所有事件都能完整呈現
+         */
+        function updateTimeBounds() {
+            const { beta, platformEvents, trainEvents } = computePhysicsEvents();
+            if (state.frame === 'platform') {
+                state.minTime = -0.35;
+                state.maxTime = Math.max(1.4, platformEvents.tTrainLeftRecv + 0.35);
+            } else {
+                state.minTime = Math.min(-0.35, trainEvents.tRightStrike - 0.35);
+                state.maxTime = Math.max(1.4, trainEvents.tTrainLeftRecv + 0.35);
+            }
+            timeScrubber.min = state.minTime.toFixed(3);
+            timeScrubber.max = state.maxTime.toFixed(3);
+        }
+
+        /**
+         * 生成逼真的閃電鋸齒路徑
+         */
+        function generateLightningPath(segments = 12) {
+            const points = [{ x: 0, y: 0 }];
+            for (let i = 1; i < segments; i++) {
+                const progress = i / segments;
+                const jitter = (Math.random() - 0.5) * 28 * (1 - progress * 0.3);
+                points.push({ x: jitter, y: progress });
+            }
+            points.push({ x: 0, y: 1 });
+            return points;
+        }
+
+        function refreshLightningBolts() {
+            state.lightningBolts.left = generateLightningPath(14);
+            state.lightningBolts.right = generateLightningPath(14);
+        }
+
+        // --- UI 與控制事件處理 ---
+
+        function setReferenceFrame(newFrame) {
+            if (state.frame === newFrame) return;
+            const prevFrame = state.frame;
+            const { beta, gamma } = computePhysicsEvents();
+
+            // 切換參考系時，若在播放中或特定時間點，進行合理的時間對齊
+            // 我們以「原點對齊事件 (t=0, t'=0)」為基準做勞侖茲時間比例轉換 t' = γ * t (或反向)
+            // 若處於初始待機狀態，則重置到新參考系的起點之前
+            if (state.simTime <= state.minTime + 0.05) {
+                state.frame = newFrame;
+                updateTimeBounds();
+                state.simTime = state.minTime;
+            } else {
+                if (newFrame === 'train' && prevFrame === 'platform') {
+                    state.simTime = state.simTime * gamma;
+                } else if (newFrame === 'platform' && prevFrame === 'train') {
+                    state.simTime = state.simTime / gamma;
+                }
+                state.frame = newFrame;
+                updateTimeBounds();
+                state.simTime = Math.max(state.minTime, Math.min(state.maxTime, state.simTime));
+            }
+
+            updateFrameUI();
+            updateStatusCards();
+            drawScene();
+        }
+
+        function updateFrameUI() {
+            const isPlatform = state.frame === 'platform';
+            
+            // 切換按鈕樣式
+            if (isPlatform) {
+                btnFramePlatform.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm";
+                btnFrameTrain.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent";
+                frameIndicatorBadge.textContent = "當前參考系：月台靜止參考系 (S)";
+                frameIndicatorBadge.className = "px-2.5 py-1 rounded-md font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30";
+            } else {
+                btnFrameTrain.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm";
+                btnFramePlatform.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent";
+                frameIndicatorBadge.textContent = "當前參考系：火車靜止參考系 (S')";
+                frameIndicatorBadge.className = "px-2.5 py-1 rounded-md font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30";
+            }
+
+            // 更新物理原理解析文字
+            if (state.beta === 0) {
+                physicsExplanationText.innerHTML = `
+                    <strong class="text-slate-100">經典牛頓極限（v = 0c）：</strong>
+                    火車相對於月台完全靜止。無論從月台視角或火車視角觀察，左右兩道閃電都<strong class="text-cyan-300">完全同時發生</strong>，且光波以相同距離與相同光速 <span class="font-mono text-yellow-300">c</span> 傳播，因此兩位觀察者都會同時看到兩道閃電。
+                `;
+            } else if (isPlatform) {
+                physicsExplanationText.innerHTML = `
+                    <strong class="text-cyan-300">月台視角解析：</strong>
+                    月台靜止不動，火車以 <span class="font-mono text-cyan-300">${state.beta.toFixed(2)}c</span> 向右高速行駛。當火車中央與月台中央對齊的瞬間 (<span class="font-mono">t = 0</span>)，兩端<strong>同時</strong>劈下閃電。
+                    由於光速 <span class="font-mono text-yellow-300">c</span> 恆定不變，兩道光波同時抵達月台中央的「月台觀察者」；但火車上的觀察者正<strong>迎向右側光波、遠離左側光波</strong>，因此火車觀察者會<strong>先看到右側（車頭）閃電</strong>，較晚才看到左側（車尾）閃電！
+                `;
+            } else {
+                physicsExplanationText.innerHTML = `
+                    <strong class="text-amber-300">火車視角解析：</strong>
+                    火車靜止不動，月台以 <span class="font-mono text-amber-300">${state.beta.toFixed(2)}c</span> 向左高速退行。因為物理規律在所有慣性系中必須一致（火車觀察者依然必須先看到車頭閃電），且光波在火車系中依然以相同的光速 <span class="font-mono text-yellow-300">c</span> 從等距的車頭與車尾傳來——唯一的結論就是：<strong class="text-amber-200 underline decoration-amber-500/60">右側（車頭）的閃電必須比左側（車尾）更早發生！</strong> 這正是愛因斯坦揭示的「同時性的相對性」。
+                `;
+            }
+        }
+
+        function togglePlayPause() {
+            if (state.simTime >= state.maxTime - 0.005) {
+                // 若已播放完畢，按開始則從頭播放
+                state.simTime = state.minTime;
+                refreshLightningBolts();
+            }
+            state.isPlaying = !state.isPlaying;
+            updatePlayButtonUI();
+            if (state.isPlaying) {
+                state.lastFrameTimestamp = performance.now();
+            }
+        }
+
+        function updatePlayButtonUI() {
+            if (state.isPlaying) {
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                textPlayPause.textContent = '暫停模擬';
+                btnPlayPause.classList.remove('from-cyan-500', 'to-blue-600');
+                btnPlayPause.classList.add('from-amber-500', 'to-orange-600');
+            } else {
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                textPlayPause.textContent = '開始模擬';
+                btnPlayPause.classList.remove('from-amber-500', 'to-orange-600');
+                btnPlayPause.classList.add('from-cyan-500', 'to-blue-600');
+            }
+        }
+
+        function resetSimulation() {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            updateTimeBounds();
+            state.simTime = state.minTime;
+            refreshLightningBolts();
+            updateStatusCards();
+            drawScene();
+        }
+
+        function stepForward() {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            const stepDelta = 0.04; // 每次單步前進 0.04 秒
+            state.simTime = Math.min(state.maxTime, state.simTime + stepDelta);
+            updateStatusCards();
+            drawScene();
+        }
+
+        // --- 事件綁定 ---
+        btnFramePlatform.addEventListener('click', () => setReferenceFrame('platform'));
+        btnFrameTrain.addEventListener('click', () => setReferenceFrame('train'));
+
+        velocitySlider.addEventListener('input', (e) => {
+            state.beta = parseFloat(e.target.value);
+            const gamma = getGamma(state.beta);
+            velocityValueText.textContent = `${state.beta.toFixed(2)} c`;
+            badgeBeta.textContent = `v = ${state.beta.toFixed(2)}c`;
+            badgeGamma.textContent = `γ = ${gamma.toFixed(3)}`;
+
+            updateTimeBounds();
+            state.simTime = Math.max(state.minTime, Math.min(state.maxTime, state.simTime));
+            updateFrameUI();
+            updateStatusCards();
+            drawScene();
+        });
+
+        btnPlayPause.addEventListener('click', togglePlayPause);
+
+        btnSlowMo.addEventListener('click', () => {
+            state.isSlowMo = !state.isSlowMo;
+            if (state.isSlowMo) {
+                btnSlowMo.classList.add('border-purple-500/60', 'text-purple-300', 'bg-purple-950/40');
+                slowMoDot.classList.remove('bg-slate-500');
+                slowMoDot.classList.add('bg-purple-400', 'animate-ping');
+            } else {
+                btnSlowMo.classList.remove('border-purple-500/60', 'text-purple-300', 'bg-purple-950/40');
+                slowMoDot.classList.remove('bg-purple-400', 'animate-ping');
+                slowMoDot.classList.add('bg-slate-500');
+            }
+        });
+
+        btnStep.addEventListener('click', stepForward);
+        btnReset.addEventListener('click', resetSimulation);
+
+        timeScrubber.addEventListener('input', (e) => {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            state.simTime = parseFloat(e.target.value);
+            updateStatusCards();
+            drawScene();
+        });
+
+        // --- 更新事件時間軸狀態卡片 ---
+        function updateStatusCards() {
+            const { beta, platformEvents, trainEvents } = computePhysicsEvents();
+            const isPlatform = state.frame === 'platform';
+            const ev = isPlatform ? platformEvents : trainEvents;
+            const t = state.simTime;
+            const timeSymbol = isPlatform ? 't' : "t'";
+
+            // 更新時鐘與進度條
+            const formattedT = (t >= 0 ? '+' : '') + t.toFixed(2);
+            canvasClockText.textContent = `${timeSymbol} = ${formattedT} s`;
+            timeScrubber.value = t;
+            const pct = Math.round(((t - state.minTime) / (state.maxTime - state.minTime)) * 100);
+            scrubberPercent.textContent = `${Math.max(0, Math.min(100, pct))}%`;
+
+            // 判斷各事件是否已發生
+            const rightStruck = t >= ev.tRightStrike - 1e-4;
+            const leftStruck = t >= ev.tLeftStrike - 1e-4;
+            const trainRecvRight = t >= ev.tTrainRightRecv - 1e-4;
+            const trainRecvLeft = t >= ev.tTrainLeftRecv - 1e-4;
+            const platformRecvBoth = t >= ev.tPlatformBothRecv - 1e-4;
+
+            // 計算動態順序標籤
+            const chronologicalList = [];
+            if (beta === 0) {
+                if (rightStruck && leftStruck) chronologicalList.push('左右閃電同時發生');
+                if (trainRecvRight && platformRecvBoth) chronologicalList.push('兩位觀察者同時收到光線');
+            } else if (isPlatform) {
+                if (rightStruck && leftStruck) chronologicalList.push('1. 左右閃電同時發生');
+                if (trainRecvRight) chronologicalList.push('2. 火車觀察者先收到右光');
+                if (platformRecvBoth) chronologicalList.push('3. 月台觀察者同時收到雙光');
+                if (trainRecvLeft) chronologicalList.push('4. 火車觀察者後收到左光');
+            } else {
+                if (rightStruck) chronologicalList.push('1. 右側閃電先發生');
+                if (leftStruck) chronologicalList.push('2. 左側閃電後發生');
+                if (trainRecvRight) chronologicalList.push('3. 火車觀察者先收到右光');
+                if (platformRecvBoth) chronologicalList.push('4. 月台觀察者同時收到雙光');
+                if (trainRecvLeft) chronologicalList.push('5. 火車觀察者後收到左光');
+            }
+
+            orderSummaryBadge.textContent = chronologicalList.length > 0 
+                ? chronologicalList[chronologicalList.length - 1] 
+                : '準備中：觀察者尚未看到閃電';
+
+            // 1. 右側閃電卡片
+            setCardStyle('cardEventRightStrike', 'ledRightStrike', rightStruck, 'yellow');
+            document.getElementById('timeRightStrike').textContent = `${timeSymbol} = ${ev.tRightStrike >= 0 ? '+' : ''}${ev.tRightStrike.toFixed(2)}s`;
+            document.getElementById('statusRightStrike').textContent = rightStruck ? '⚡ 已觸發閃電' : '尚未發生';
+            document.getElementById('statusRightStrike').className = rightStruck ? 'text-xs font-bold text-yellow-300' : 'text-xs text-slate-500';
+            document.getElementById('orderRightStrike').textContent = rightStruck 
+                ? (beta === 0 || isPlatform ? '同時 #1' : '第 1 順位') 
+                : '--';
+
+            // 2. 左側閃電卡片
+            setCardStyle('cardEventLeftStrike', 'ledLeftStrike', leftStruck, 'yellow');
+            document.getElementById('timeLeftStrike').textContent = `${timeSymbol} = ${ev.tLeftStrike >= 0 ? '+' : ''}${ev.tLeftStrike.toFixed(2)}s`;
+            document.getElementById('statusLeftStrike').textContent = leftStruck ? '⚡ 已觸發閃電' : '尚未發生';
+            document.getElementById('statusLeftStrike').className = leftStruck ? 'text-xs font-bold text-yellow-300' : 'text-xs text-slate-500';
+            document.getElementById('orderLeftStrike').textContent = leftStruck 
+                ? (beta === 0 || isPlatform ? '同時 #1' : '第 2 順位') 
+                : '--';
+
+            // 3. 火車觀察者卡片
+            const trainAnyRecv = trainRecvRight || trainRecvLeft;
+            setCardStyle('cardEventTrainObs', 'ledTrainObs', trainAnyRecv, 'amber');
+            document.getElementById('timeTrainObs').textContent = `右光: ${ev.tTrainRightRecv.toFixed(2)}s | 左光: ${ev.tTrainLeftRecv.toFixed(2)}s`;
+            if (trainRecvRight && trainRecvLeft) {
+                document.getElementById('statusTrainObs').textContent = beta === 0 ? '✓ 同時收到兩側光線' : '✓ 已收齊（先右後左）';
+                document.getElementById('statusTrainObs').className = 'text-xs font-bold text-amber-300';
+                document.getElementById('orderTrainObs').textContent = beta === 0 ? '同時接收' : '不同時';
+            } else if (trainRecvRight) {
+                document.getElementById('statusTrainObs').textContent = '⚡ 已先收到右側光線！';
+                document.getElementById('statusTrainObs').className = 'text-xs font-bold text-amber-300 animate-pulse';
+                document.getElementById('orderTrainObs').textContent = '先見右光';
+            } else {
+                document.getElementById('statusTrainObs').textContent = '等待光波抵達...';
+                document.getElementById('statusTrainObs').className = 'text-xs text-slate-500';
+                document.getElementById('orderTrainObs').textContent = '--';
+            }
+
+            // 4. 月台觀察者卡片
+            setCardStyle('cardEventPlatformObs', 'ledPlatformObs', platformRecvBoth, 'cyan');
+            document.getElementById('timePlatformObs').textContent = `左右光同時: ${ev.tPlatformBothRecv.toFixed(2)}s`;
+            if (platformRecvBoth) {
+                document.getElementById('statusPlatformObs').textContent = '✓ 左右兩側光波同時抵達！';
+                document.getElementById('statusPlatformObs').className = 'text-xs font-bold text-cyan-300';
+                document.getElementById('orderPlatformObs').textContent = '同時接收';
+            } else {
+                document.getElementById('statusPlatformObs').textContent = '等待光波抵達...';
+                document.getElementById('statusPlatformObs').className = 'text-xs text-slate-500';
+                document.getElementById('orderPlatformObs').textContent = '--';
+            }
+        }
+
+        function setCardStyle(cardId, ledId, isActive, color) {
+            const card = document.getElementById(cardId);
+            const led = document.getElementById(ledId);
+            const colorMap = {
+                yellow: { border: 'border-yellow-500/50', bg: 'bg-yellow-950/20', led: 'bg-yellow-400 shadow-[0_0_10px_#facc15]' },
+                amber:  { border: 'border-amber-500/50',  bg: 'bg-amber-950/20',  led: 'bg-amber-400 shadow-[0_0_10px_#fbbf24]' },
+                cyan:   { border: 'border-cyan-500/50',   bg: 'bg-cyan-950/20',   led: 'bg-cyan-400 shadow-[0_0_10px_#22d3ee]' }
+            };
+            const c = colorMap[color];
+            if (isActive) {
+                card.className = `p-3.5 rounded-xl ${c.bg} border ${c.border} transition-all duration-300 flex flex-col justify-between gap-2`;
+                led.className = `w-2.5 h-2.5 rounded-full ${c.led} transition-all`;
+            } else {
+                card.className = 'p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 transition-all duration-300 flex flex-col justify-between gap-2';
+                led.className = 'w-2.5 h-2.5 rounded-full bg-slate-600 transition-all';
+            }
+        }
+
+        // --- Canvas 自適應與高解析度繪製 ---
+
+        function resizeCanvas() {
+            const rect = canvasContainer.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawScene();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        /**
+         * 主繪圖函式：繪製網格、月台、火車、觀察者、閃電與擴散光波
+         */
+        function drawScene() {
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+            ctx.clearRect(0, 0, width, height);
+
+            const { beta, gamma, platformEvents, trainEvents } = computePhysicsEvents();
+            const isPlatform = state.frame === 'platform';
+            const ev = isPlatform ? platformEvents : trainEvents;
+            const t = state.simTime;
+
+            // 空間比例尺設定：確保在最大長度縮放 (γ ≈ 1.67) 時兩側仍有充足邊距
+            const maxHalfSpan = Math.max(1.75, gamma * 1.18);
+            const scaleX = (width * 0.44) / maxHalfSpan; // 每 1.0 單位長度對應的像素寬度
+            const centerX = width * 0.5;
+
+            // 垂直層次佈局
+            const skyY = height * 0.14;
+            const trainTopY = height * 0.34;
+            const trainHeight = Math.min(72, height * 0.19);
+            const trainBottomY = trainTopY + trainHeight;
+            const trackY = trainBottomY + 10;
+            const platformTopY = trackY + 6;
+            const platformHeight = Math.min(54, height * 0.14);
+
+            // 1. 繪製深空科技網格與空間座標刻度
+            drawBackgroundGrid(width, height, centerX, scaleX, isPlatform);
+
+            // 2. 計算當前時刻的物體與事件空間座標 (單位：物理長度 L)
+            let platformCenterX_phys, trainCenterX_phys;
+            let platformHalfLen_phys, trainHalfLen_phys;
+            let leftStrikeX_phys, rightStrikeX_phys;
+
+            if (isPlatform) {
+                platformCenterX_phys = 0;
+                trainCenterX_phys = beta * t;
+                platformHalfLen_phys = platformEvents.platformHalfLen;
+                trainHalfLen_phys = platformEvents.trainHalfLen;
+                leftStrikeX_phys = platformEvents.xLeftStrike;
+                rightStrikeX_phys = platformEvents.xRightStrike;
+            } else {
+                trainCenterX_phys = 0;
+                platformCenterX_phys = -beta * t;
+                trainHalfLen_phys = trainEvents.trainHalfLen;
+                platformHalfLen_phys = trainEvents.platformHalfLen;
+                leftStrikeX_phys = trainEvents.xLeftStrike;
+                rightStrikeX_phys = trainEvents.xRightStrike;
+            }
+
+            // 轉換為 Canvas 像素座標
+            const platCenterPx = centerX + platformCenterX_phys * scaleX;
+            const platHalfPx = platformHalfLen_phys * scaleX;
+            const trainCenterPx = centerX + trainCenterX_phys * scaleX;
+            const trainHalfPx = trainHalfLen_phys * scaleX;
+
+            const leftStrikePx = centerX + leftStrikeX_phys * scaleX;
+            const rightStrikePx = centerX + rightStrikeX_phys * scaleX;
+
+            // 3. 繪製月台與月台觀察者
+            drawPlatform(platCenterPx, platHalfPx, platformTopY, platformHeight, isPlatform, beta);
+            const platformRecvBoth = t >= ev.tPlatformBothRecv - 1e-4;
+            drawObserver(
+                platCenterPx,
+                platformTopY + platformHeight * 0.52,
+                '#22d3ee',
+                '月台觀察者',
+                platformRecvBoth ? '同時看到兩道閃電！' : null,
+                true
+            );
+
+            // 4. 繪製鐵軌
+            drawTracks(width, trackY);
+
+            // 5. 繪製高速火車與火車觀察者
+            drawTrain(trainCenterPx, trainHalfPx, trainTopY, trainHeight, isPlatform, beta);
+            const trainRecvRight = t >= ev.tTrainRightRecv - 1e-4;
+            const trainRecvLeft = t >= ev.tTrainLeftRecv - 1e-4;
+            let trainBubble = null;
+            if (trainRecvRight && trainRecvLeft) {
+                trainBubble = beta === 0 ? '同時看到兩道閃電！' : '已收齊（先右後左）';
+            } else if (trainRecvRight) {
+                trainBubble = '先看到右側閃電！';
+            }
+            drawObserver(
+                trainCenterPx,
+                trainTopY + trainHeight * 0.56,
+                '#fbbf24',
+                '火車觀察者',
+                trainBubble,
+                false
+            );
+
+            // 6. 繪製閃電發生點標記（空間事件位置）
+            drawStrikeMarkers(leftStrikePx, rightStrikePx, skyY, platformTopY, isPlatform);
+
+            // 7. 繪製閃電光束與光波擴散（核心相對論視覺）
+            const waveCenterY = (trainTopY + trainHeight * 0.5 + platformTopY) * 0.5;
+            
+            // 左側閃電與光波
+            const dtLeft = t - ev.tLeftStrike;
+            if (dtLeft >= 0) {
+                drawLightningBolt(leftStrikePx, skyY, waveCenterY, dtLeft, state.lightningBolts.left, '#38bdf8');
+                drawLightWave(leftStrikePx, waveCenterY, dtLeft * C_SPEED * scaleX, '#38bdf8', 'left');
+            }
+
+            // 右側閃電與光波
+            const dtRight = t - ev.tRightStrike;
+            if (dtRight >= 0) {
+                drawLightningBolt(rightStrikePx, skyY, waveCenterY, dtRight, state.lightningBolts.right, '#facc15');
+                drawLightWave(rightStrikePx, waveCenterY, dtRight * C_SPEED * scaleX, '#facc15', 'right');
+            }
+
+            // 8. 繪製速度向量箭頭指示
+            drawVelocityArrow(width, height, isPlatform, beta);
+        }
+
+        // --- 子繪圖元件 ---
+
+        function drawBackgroundGrid(width, height, centerX, scaleX, isPlatform) {
+            ctx.save();
+            // 細網格線
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+            ctx.lineWidth = 1;
+            const stepPx = scaleX * 0.25;
+            
+            for (let x = centerX; x < width; x += stepPx) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let x = centerX - stepPx; x > 0; x -= stepPx) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = 40; y < height; y += 40) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // 中央原點垂直參考線 (x = 0 或 x' = 0)
+            ctx.strokeStyle = isPlatform ? 'rgba(34, 211, 238, 0.25)' : 'rgba(251, 191, 36, 0.25)';
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(centerX, 12);
+            ctx.lineTo(centerX, height - 12);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 座標原點標籤
+            ctx.fillStyle = isPlatform ? 'rgba(34, 211, 238, 0.65)' : 'rgba(251, 191, 36, 0.65)';
+            ctx.font = '600 11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(isPlatform ? 'x = 0 (月台原點)' : "x' = 0 (火車原點)", centerX, 24);
+            ctx.restore();
+        }
+
+        function drawPlatform(centerPx, halfPx, topY, height, isPlatform, beta) {
+            ctx.save();
+            const leftX = centerPx - halfPx;
+            const width = halfPx * 2;
+
+            // 月台主體漸層
+            const grad = ctx.createLinearGradient(0, topY, 0, topY + height);
+            grad.addColorStop(0, '#0f293a');
+            grad.addColorStop(1, '#091522');
+
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = isPlatform ? '#06b6d4' : 'rgba(6, 182, 212, 0.55)';
+            ctx.lineWidth = 2;
+
+            roundRect(ctx, leftX, topY, width, height, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // 月台頂部安全黃線
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.75)';
+            ctx.fillRect(leftX + 6, topY + 2, width - 12, 3);
+
+            // 月台標籤
+            ctx.fillStyle = '#67e8f9';
+            ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'left';
+            const statusText = isPlatform ? '月台 (靜止)' : (beta > 0 ? `月台 (向左移動 ${beta.toFixed(2)}c，長度收縮)` : '月台');
+            ctx.fillText(statusText, leftX + 12, topY + height - 10);
+
+            ctx.restore();
+        }
+
+        function drawTracks(width, trackY) {
+            ctx.save();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, trackY);
+            ctx.lineTo(width, trackY);
+            ctx.stroke();
+
+            // 枕木刻度
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            for (let x = 10; x < width; x += 22) {
+                ctx.beginPath();
+                ctx.moveTo(x, trackY - 2);
+                ctx.lineTo(x, trackY + 4);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawTrain(centerPx, halfPx, topY, height, isPlatform, beta) {
+            ctx.save();
+            const leftX = centerPx - halfPx;
+            const width = halfPx * 2;
+
+            // 火車發光外框
+            ctx.shadowColor = 'rgba(245, 158, 11, 0.25)';
+            ctx.shadowBlur = 15;
+
+            const grad = ctx.createLinearGradient(0, topY, 0, topY + height);
+            grad.addColorStop(0, '#291d12');
+            grad.addColorStop(0.5, '#1e1b2e');
+            grad.addColorStop(1, '#111827');
+
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = !isPlatform ? '#f59e0b' : 'rgba(245, 158, 11, 0.75)';
+            ctx.lineWidth = 2.2;
+
+            // 流線型車廂外型
+            roundRect(ctx, leftX, topY, width, height, 14);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // 車頭流線燈光 (右側)
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(leftX + width - 8, topY + height * 0.65, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 車窗裝飾
+            const winCount = Math.max(4, Math.floor(width / 46));
+            const winMargin = 24;
+            const usableW = width - winMargin * 2;
+            if (usableW > 30) {
+                const winGap = usableW / winCount;
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < winCount; i++) {
+                    const wx = leftX + winMargin + i * winGap + 4;
+                    const ww = Math.max(8, winGap - 10);
+                    // 避開正中央觀察者位置
+                    if (Math.abs((wx + ww / 2) - centerPx) > 22) {
+                        roundRect(ctx, wx, topY + 14, ww, 16, 4);
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // 車輪
+            const wheelPositions = [leftX + 24, leftX + 48, leftX + width - 48, leftX + width - 24];
+            ctx.fillStyle = '#475569';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            wheelPositions.forEach(wx => {
+                if (wx > leftX + 8 && wx < leftX + width - 8) {
+                    ctx.beginPath();
+                    ctx.arc(wx, topY + height + 4, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            });
+
+            // 火車標籤
+            ctx.fillStyle = '#fcd34d';
+            ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'left';
+            const label = !isPlatform ? '高速火車 (靜止)' : (beta > 0 ? `高速火車 (向右 ${beta.toFixed(2)}c，長度收縮)` : '高速火車');
+            ctx.fillText(label, leftX + 14, topY - 8);
+
+            ctx.restore();
+        }
+
+        function drawObserver(x, y, color, label, bubbleText, isBelow) {
+            ctx.save();
+
+            // 觀察者光暈
+            const glow = ctx.createRadialGradient(x, y, 2, x, y, 22);
+            glow.addColorStop(0, color + '66');
+            glow.addColorStop(1, 'transparent');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(x, y, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 簡潔科技人形圖示
+            ctx.fillStyle = color;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+
+            // 頭部
+            ctx.beginPath();
+            ctx.arc(x, y - 9, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 身體
+            roundRect(ctx, x - 6, y - 2, 12, 14, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // 觀察者名稱標籤
+            ctx.fillStyle = color;
+            ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            const labelY = isBelow ? y + 25 : y - 20;
+            ctx.fillText(label, x, labelY);
+
+            // 若收到光線，顯示醒目的發光提示氣泡
+            if (bubbleText) {
+                const bubbleY = isBelow ? y + 44 : y - 40;
+                ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+                const textW = ctx.measureText(bubbleText).width;
+                const boxW = textW + 16;
+                const boxH = 22;
+
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+                roundRect(ctx, x - boxW / 2, bubbleY - boxH / 2, boxW, boxH, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(bubbleText, x, bubbleY + 4);
+            }
+
+            ctx.restore();
+        }
+
+        function drawStrikeMarkers(leftX, rightX, skyY, platformTopY, isPlatform) {
+            ctx.save();
+            // 雲層/放電發射器節點
+            [
+                { x: leftX, label: isPlatform ? '左側閃電點 (-L)' : "左側閃電點 (-L')", color: '#38bdf8' },
+                { x: rightX, label: isPlatform ? '右側閃電點 (+L)' : "右側閃電點 (+L')", color: '#facc15' }
+            ].forEach(node => {
+                // 垂直微弱指引線
+                ctx.strokeStyle = node.color + '33';
+                ctx.setLineDash([3, 4]);
+                ctx.beginPath();
+                ctx.moveTo(node.x, skyY);
+                ctx.lineTo(node.x, platformTopY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 放電節點圓環
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = node.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(node.x, skyY, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = node.color;
+                ctx.font = '600 11px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(node.label, node.x, skyY - 12);
+            });
+            ctx.restore();
+        }
+
+        function drawLightningBolt(x, topY, bottomY, dt, points, color) {
+            // 閃電在劈下後的 0.35 秒內有強烈閃光與餘暉
+            if (dt < 0 || dt > 0.45) return;
+            const alpha = Math.max(0, 1 - dt / 0.45);
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 20 * alpha;
+            ctx.lineWidth = 3.5 * alpha + 1;
+            ctx.globalAlpha = alpha;
+
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const px = x + pt.x;
+                const py = topY + pt.y * (bottomY - topY);
+                if (idx === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+
+            // 閃電核心白光
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5 * alpha;
+            ctx.stroke();
+
+            // 擊中點閃光爆發圈
+            const flashRadius = 18 * (1 - alpha * 0.5);
+            const grad = ctx.createRadialGradient(x, bottomY, 1, x, bottomY, flashRadius);
+            grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+            grad.addColorStop(0.5, color);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, bottomY, flashRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawLightWave(originX, originY, radiusPx, color, side) {
+            if (radiusPx <= 0) return;
+            ctx.save();
+
+            // 1. 擴散光波圓環 (波前)
+            ctx.strokeStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.5;
+            ctx.globalAlpha = 0.85;
+
+            ctx.beginPath();
+            ctx.arc(originX, originY, radiusPx, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 次級內波紋增加視覺層次
+            if (radiusPx > 14) {
+                ctx.globalAlpha = 0.3;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(originX, originY, radiusPx - 10, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 2. 沿水平軸傳播的高亮光子脈衝點（左右兩側波前）
+            ctx.globalAlpha = 1;
+            [originX - radiusPx, originX + radiusPx].forEach(photonX => {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(photonX, originY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 光子拖尾光暈
+                const pGlow = ctx.createRadialGradient(photonX, originY, 1, photonX, originY, 14);
+                pGlow.addColorStop(0, '#ffffff');
+                pGlow.addColorStop(0.4, color);
+                pGlow.addColorStop(1, 'transparent');
+                ctx.fillStyle = pGlow;
+                ctx.beginPath();
+                ctx.arc(photonX, originY, 14, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        function drawVelocityArrow(width, height, isPlatform, beta) {
+            if (beta === 0) return;
+            ctx.save();
+            const arrowY = height - 18;
+            const arrowX = width * 0.5;
+            const dir = isPlatform ? 1 : -1; // 月台系火車向右(+1)，火車系月台向左(-1)
+            const color = isPlatform ? '#fbbf24' : '#22d3ee';
+            const text = isPlatform 
+                ? `火車運動方向: v = +${beta.toFixed(2)}c →` 
+                : `← 月台運動方向: v = -${beta.toFixed(2)}c`;
+
+            ctx.fillStyle = color;
+            ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, arrowX, arrowY);
+            ctx.restore();
+        }
+
+        // 輔助函式：繪製圓角矩形
+        function roundRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        // --- 主動畫迴圈 ---
+        function animateLoop(timestamp) {
+            if (state.isPlaying) {
+                if (state.lastFrameTimestamp !== null) {
+                    const dtReal = (timestamp - state.lastFrameTimestamp) / 1000;
+                    // 正常速度為 0.45x 實時（方便肉眼觀察光波傳播），慢動作為 0.12x
+                    const speedMultiplier = state.isSlowMo ? 0.12 : 0.45;
+                    state.simTime += dtReal * speedMultiplier;
+
+                    if (state.simTime >= state.maxTime) {
+                        state.simTime = state.maxTime;
+                        state.isPlaying = false;
+                        updatePlayButtonUI();
+                    }
+                    updateStatusCards();
+                }
+                state.lastFrameTimestamp = timestamp;
+            } else {
+                state.lastFrameTimestamp = null;
+            }
+
+            drawScene();
+            requestAnimationFrame(animateLoop);
+        }
+
+        // --- 初始化啟動 ---
+        window.onload = function () {
+            refreshLightningBolts();
+            updateTimeBounds();
+            state.simTime = state.minTime;
+            updateFrameUI();
+            updateStatusCards();
+            resizeCanvas();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>

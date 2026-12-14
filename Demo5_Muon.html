@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大氣層渺子（Muon）衰變與狹義相對論模擬器</title>
+  <style>
+    /* ==========================================================================
+       全域變數與深空科技風設計系統 (Dark Mode)
+       ========================================================================== */
+    :root {
+      --bg-void: #040711;
+      --bg-panel: rgba(11, 18, 34, 0.85);
+      --bg-card: rgba(18, 29, 54, 0.72);
+      --border-glow: rgba(56, 189, 248, 0.25);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --neon-cyan: #22d3ee;
+      --neon-blue: #3b82f6;
+      --neon-purple: #a855f7;
+      --neon-amber: #f59e0b;
+      --neon-emerald: #10b981;
+      --neon-rose: #f43f5e;
+
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.08) 0%, transparent 45%);
+    }
+
+    /* ==========================================================================
+       頂部標題列
+       ========================================================================== */
+    header {
+      padding: 14px 24px;
+      background: rgba(6, 10, 22, 0.9);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(168, 85, 247, 0.25));
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: linear-gradient(90deg, #f8fafc, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge span.val {
+      color: var(--neon-cyan);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       主工作區雙欄佈局
+       ========================================================================== */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      gap: 18px;
+      padding: 18px 24px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+    }
+
+    /* ==========================================================================
+       左側 Canvas 視覺模擬舞台
+       ========================================================================== */
+    .stage-wrapper {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 30px rgba(34, 211, 238, 0.05);
+      background: #03060e;
+      min-height: 620px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas#simCanvas {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      display: block;
+    }
+
+    /* 畫布右上角懸浮雙時鐘儀表板 */
+    .clock-hud {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 245px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .clock-card {
+      background: rgba(6, 12, 26, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .clock-card.earth {
+      border-left: 3px solid var(--neon-cyan);
+    }
+
+    .clock-card.muon {
+      border-left: 3px solid var(--neon-amber);
+    }
+
+    .clock-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .clock-time {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .clock-card.earth .clock-time {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.4);
+    }
+
+    .clock-card.muon .clock-time {
+      color: var(--neon-amber);
+      text-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    }
+
+    .clock-sub {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    /* 畫布左下角圖例說明 */
+    .legend-hud {
+      position: absolute;
+      bottom: 84px;
+      right: 16px;
+      background: rgba(6, 12, 26, 0.8);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       右側互動控制面板
+       ========================================================================== */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--neon-cyan);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 模式切換按鈕群組 */
+    .mode-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mode-btn:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(25, 40, 72, 0.85);
+    }
+
+    .mode-btn.active {
+      border-color: var(--neon-cyan);
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(59, 130, 246, 0.14));
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.18);
+    }
+
+    .mode-btn.active.newton {
+      border-color: var(--neon-rose);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.16), rgba(159, 18, 57, 0.14));
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.18);
+    }
+
+    .mode-btn.active.muon-frame {
+      border-color: var(--neon-purple);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(79, 70, 229, 0.14));
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.2);
+    }
+
+    .mode-btn-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 3px;
+    }
+
+    .mode-tag {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-btn p {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* 速度滑桿控制 */
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .slider-label {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .slider-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--neon-cyan);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      outline: none;
+      margin: 6px 0 10px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      cursor: pointer;
+      box-shadow: 0 0 12px var(--neon-cyan);
+      border: 2px solid #fff;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .preset-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip:hover {
+      border-color: var(--neon-cyan);
+      color: #fff;
+    }
+
+    /* 即時物理數據網格 */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .metric-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .metric-box .m-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-box .m-val {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .metric-box .m-sub {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .metric-box.highlight-cyan .m-val { color: var(--neon-cyan); }
+    .metric-box.highlight-purple .m-val { color: var(--neon-purple); }
+    .metric-box.highlight-emerald .m-val { color: var(--neon-emerald); }
+    .metric-box.highlight-amber .m-val { color: var(--neon-amber); }
+
+    /* 偵測器累計統計條 */
+    .detector-counter {
+      margin-top: 10px;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.12));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .detector-counter .d-title {
+      font-size: 0.78rem;
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+
+    .detector-counter .d-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .detector-counter .d-num {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--neon-emerald);
+      text-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+    }
+
+    /* 播放與發射控制按鈕 */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+
+    .btn:hover {
+      background: rgba(30, 48, 84, 0.95);
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .btn-primary {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #fff;
+      font-size: 0.9rem;
+      padding: 12px;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.4);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .btn.active-toggle {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--neon-amber);
+      color: #fde68a;
+    }
+
+    /* 物理原理解說框 */
+    .physics-insight {
+      background: rgba(8, 14, 28, 0.75);
+      border-left: 3px solid var(--neon-cyan);
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: 11px 13px;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+
+    .physics-insight strong {
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部標題與基本常數列 -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>大氣層渺子（Muon）衰變與狹義相對論模擬器</h1>
+        <p>驗證時間膨脹（Time Dilation）與長度收縮（Length Contraction）的經典高能物理實驗</p>
+      </div>
+    </div>
+    <div class="header-badges">
+      <div class="badge">誕生高度 H₀: <span class="val">10,000 m (10 km)</span></div>
+      <div class="badge">靜止平均壽命 τ₀: <span class="val">2.20 μs</span></div>
+      <div class="badge">光速 c: <span class="val">299,792 km/s</span></div>
+    </div>
+  </header>
+
+  <!-- 主工作區 -->
+  <main class="workspace">
+
+    <!-- 左側垂直大氣層剖面 Canvas 舞台 -->
+    <section class="stage-wrapper" id="stageContainer">
+      <canvas id="simCanvas"></canvas>
+
+      <!-- 右上角雙參考系時鐘對比 HUD -->
+      <div class="clock-hud">
+        <div class="clock-card earth">
+          <div class="clock-header">
+            <span>🌍 地球實驗室時鐘 (t)</span>
+            <span id="earthRateTag">1.00x</span>
+          </div>
+          <div class="clock-time" id="earthClockDisplay">0.00 μs</div>
+          <div class="clock-sub" id="earthClockSub">飛行 10 km 需時：33.39 μs</div>
+        </div>
+
+        <div class="clock-card muon">
+          <div class="clock-header">
+            <span>⚡ 渺子內部原時鐘 (τ)</span>
+            <span id="muonRateTag">變慢 22.37x</span>
+          </div>
+          <div class="clock-time" id="muonClockDisplay">0.00 μs</div>
+          <div class="clock-sub" id="muonClockSub">平均壽命上限 τ₀ = 2.20 μs</div>
+        </div>
+      </div>
+
+      <!-- 右下角粒子圖例 -->
+      <div class="legend-hud">
+        <div class="legend-item">
+          <span class="dot" style="background:#a855f7; box-shadow:0 0 8px #a855f7;"></span>
+          <span>高能宇宙射線質子 (Cosmic Ray)</span>
+        </div>
+        <div class="legend-item">
+          <span class="dot" style="background:#22d3ee; box-shadow:0 0 8px #22d3ee;"></span>
+          <span>存活中的渺子 (Muon, μ⁻)</span>
+        </div>
+        <div class="legend-item">
+          <span class="dot" style="background:#f43f5e; box-shadow:0 0 8px #f43f5e;"></span>
+          <span>半空衰變閃光 (μ⁻ → e⁻ + ν̄ₑ + νμ)</span>
+        </div>
+        <div class="legend-item">
+          <span class="dot" style="background:#10b981; box-shadow:0 0 8px #10b981;"></span>
+          <span>抵達地表閃爍體偵測器</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側控制與數據面板 -->
+    <aside class="controls-panel">
+
+      <!-- 1. 參考系與物理模式切換 -->
+      <div class="panel-card">
+        <div class="panel-title">1. 選擇物理理論與觀察者視角</div>
+        <div class="mode-group">
+          <button class="mode-btn newton" data-mode="newton" id="btnModeNewton">
+            <div class="mode-btn-header">
+              <span>模式 1：經典牛頓物理（無相對論）</span>
+              <span class="mode-tag">γ = 1 (絕對時空)</span>
+            </div>
+            <p>時間與長度皆不變。渺子壽命僅 2.2 μs，飛不到 660 公尺便全數在半空衰變，地表偵測器計數為 0。</p>
+          </button>
+
+          <button class="mode-btn active" data-mode="earth" id="btnModeEarth">
+            <div class="mode-btn-header">
+              <span>模式 2：地球觀察者視角（時間膨脹）</span>
+              <span class="mode-tag">t = γ · τ₀</span>
+            </div>
+            <p>大氣層維持 10 公里厚，但高速飛行的渺子內部時鐘大幅變慢，壽命延長至數十微秒，成功抵達地表。</p>
+          </button>
+
+          <button class="mode-btn muon-frame" data-mode="muon" id="btnModeMuon">
+            <div class="mode-btn-header">
+              <span>模式 3：渺子自身視角（長度收縮）</span>
+              <span class="mode-tag">L = L₀ / γ</span>
+            </div>
+            <p>渺子時鐘正常走完 2.2 μs，但迎面撞來的大氣層在它眼中壓縮成極薄的一層（約數百公尺），瞬間撞上地表。</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. 速度調整滑桿 -->
+      <div class="panel-card">
+        <div class="panel-title">2. 渺子飛行速度設定</div>
+        <div class="slider-header">
+          <span class="slider-label">相對於光速的比例 (v / c)</span>
+          <span class="slider-value" id="speedValueDisplay">0.9990 c</span>
+        </div>
+        <input type="range" id="speedSlider" min="0.5000" max="0.9995" step="0.0001" value="0.9990" />
+        <div class="preset-chips">
+          <button class="chip" data-v="0.5000">0.50c (低速)</button>
+          <button class="chip" data-v="0.9000">0.90c</button>
+          <button class="chip" data-v="0.9900">0.99c</button>
+          <button class="chip" data-v="0.9990">0.999c (預設)</button>
+          <button class="chip" data-v="0.9995">0.9995c (極高能)</button>
+        </div>
+      </div>
+
+      <!-- 3. 即時相對論物理參數 -->
+      <div class="panel-card">
+        <div class="panel-title">3. 即時物理參數與理論預測</div>
+        <div class="metrics-grid">
+          <div class="metric-box highlight-cyan">
+            <div class="m-label">勞倫茲因子 (γ)</div>
+            <div class="m-val" id="metricGamma">22.37</div>
+            <div class="m-sub">1 / √(1 - v²/c²)</div>
+          </div>
+
+          <div class="metric-box highlight-amber">
+            <div class="m-label">地球系表觀平均壽命</div>
+            <div class="m-val" id="metricLifetime">49.21 μs</div>
+            <div class="m-sub">靜止壽命：2.20 μs</div>
+          </div>
+
+          <div class="metric-box highlight-purple">
+            <div class="m-label">渺子眼中大氣厚度</div>
+            <div class="m-val" id="metricContractedL">447 m</div>
+            <div class="m-sub">原厚 10,000 m / γ</div>
+          </div>
+
+          <div class="metric-box highlight-emerald">
+            <div class="m-label">理論地表存活率</div>
+            <div class="m-val" id="metricSurvival">50.8%</div>
+            <div class="m-sub" id="metricMeanDist">平均飛行距離：14.75 km</div>
+          </div>
+        </div>
+
+        <div class="detector-counter">
+          <div>
+            <div class="d-title">📡 地表實驗室偵測器累計</div>
+            <div class="d-sub" id="detectorStatsSub">已發射：0 顆 ｜ 半空衰變：0 顆</div>
+          </div>
+          <div class="d-num" id="detectorHitCount">0</div>
+        </div>
+      </div>
+
+      <!-- 4. 播放與發射控制 -->
+      <div class="panel-card">
+        <div class="panel-title">4. 實驗模擬控制</div>
+        <div class="action-grid">
+          <button class="btn btn-primary" id="btnSpawnBatch">
+            🚀 發射一批渺子（100 顆）
+          </button>
+          <button class="btn" id="btnSlowMo">
+            🐢 慢動作播放：關閉
+          </button>
+          <button class="btn" id="btnPause">
+            ⏸️ 暫停模擬
+          </button>
+          <button class="btn" id="btnAutoStream">
+            🔁 連續宇宙射線：開啟
+          </button>
+          <button class="btn" id="btnReset">
+            🔄 重置數據與畫面
+          </button>
+        </div>
+
+        <div class="physics-insight" id="physicsInsightBox" style="margin-top: 12px;">
+          <!-- 由 JS 動態填入對應模式的原理解說 -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 大氣層渺子（Muon）衰變與狹義相對論效應互動模擬器
+     * 物理常數與核心演算法
+     * ============================================================================
+     */
+    (function () {
+      "use strict";
+
+      // 基本物理常數
+      const C_M_PER_US = 299.792458; // 光速：公尺 / 微秒 (m/μs)
+      const H0_METERS = 10000;       // 渺子誕生高度：10,000 公尺 (10 km)
+      const TOP_SKY_METERS = 15000;  // 模擬剖面頂部外太空高度：15,000 公尺 (15 km)
+      const TAU0_US = 2.20;          // 渺子靜止平均壽命：2.20 微秒 (μs)
+
+      // 模擬狀態管理
+      const state = {
+        mode: "earth",          // 'newton' | 'earth' | 'muon'
+        beta: 0.9990,           // v / c (0.5000 ~ 0.9995)
+        gamma: 22.3663,         // 勞倫茲因子
+        isPaused: false,
+        isSlowMo: false,
+        autoStream: true,
+        // 統計數據
+        totalSpawned: 0,
+        totalDetected: 0,
+        totalDecayed: 0,
+        // 追蹤代表性批次的參考時鐘（用於右上角雙時鐘對比）
+        refEarthTimeUs: 0,
+        refMuonTimeUs: 0,
+        refClockActive: false,
+        // 偵測器閃爍特效強度 (0 ~ 1)
+        detectorFlash: 0,
+        // 粒子與特效陣列
+        cosmicRays: [],
+        muons: [],
+        decayFlashes: [],
+        stars: [],
+        clouds: [],
+        streamTimer: 0
+      };
+
+      // DOM 元素快取
+      const canvas = document.getElementById("simCanvas");
+      const ctx = canvas.getContext("2d");
+      const stageContainer = document.getElementById("stageContainer");
+
+      const speedSlider = document.getElementById("speedSlider");
+      const speedValueDisplay = document.getElementById("speedValueDisplay");
+      const metricGamma = document.getElementById("metricGamma");
+      const metricLifetime = document.getElementById("metricLifetime");
+      const metricContractedL = document.getElementById("metricContractedL");
+      const metricSurvival = document.getElementById("metricSurvival");
+      const metricMeanDist = document.getElementById("metricMeanDist");
+
+      const detectorHitCount = document.getElementById("detectorHitCount");
+      const detectorStatsSub = document.getElementById("detectorStatsSub");
+
+      const earthClockDisplay = document.getElementById("earthClockDisplay");
+      const muonClockDisplay = document.getElementById("muonClockDisplay");
+      const earthRateTag = document.getElementById("earthRateTag");
+      const muonRateTag = document.getElementById("muonRateTag");
+      const earthClockSub = document.getElementById("earthClockSub");
+      const muonClockSub = document.getElementById("muonClockSub");
+      const physicsInsightBox = document.getElementById("physicsInsightBox");
+
+      const btnModeNewton = document.getElementById("btnModeNewton");
+      const btnModeEarth = document.getElementById("btnModeEarth");
+      const btnModeMuon = document.getElementById("btnModeMuon");
+      const btnSpawnBatch = document.getElementById("btnSpawnBatch");
+      const btnSlowMo = document.getElementById("btnSlowMo");
+      const btnPause = document.getElementById("btnPause");
+      const btnAutoStream = document.getElementById("btnAutoStream");
+      const btnReset = document.getElementById("btnReset");
+
+      // ==========================================================================
+      // 物理計算核心函數
+      // ==========================================================================
+      function calculatePhysics() {
+        const beta = state.beta;
+        const speedMPerUs = beta * C_M_PER_US; // m/μs
+
+        // 經典牛頓模式強制 γ = 1；相對論模式計算真實勞倫茲因子
+        const trueGamma = 1 / Math.sqrt(1 - beta * beta);
+        const effectiveGamma = state.mode === "newton" ? 1.0 : trueGamma;
+        state.gamma = trueGamma;
+
+        // 地球參考系下的表觀平均壽命 (μs)
+        const apparentLifetimeUs = TAU0_US * effectiveGamma;
+
+        // 平均飛行距離 (m)
+        const meanDistanceM = speedMPerUs * apparentLifetimeUs;
+
+        // 渺子自身參考系下看到的大氣層收縮厚度 (m)
+        const contractedAtmosphereM = state.mode === "newton" ? H0_METERS : H0_METERS / trueGamma;
+
+        // 抵達地表所需的地球系時間 (μs)
+        const travelTimeEarthUs = H0_METERS / speedMPerUs;
+
+        // 指數衰變定律計算理論存活率: P = exp(-t_proper / tau_0)
+        // 其中 t_proper = travelTimeEarthUs / effectiveGamma
+        const properTravelTimeUs = travelTimeEarthUs / effectiveGamma;
+        const survivalProb = Math.exp(-properTravelTimeUs / TAU0_US);
+
+        // 更新右側面板數值
+        speedValueDisplay.textContent = `${beta.toFixed(4)} c`;
+        metricGamma.textContent = state.mode === "newton" ? "1.00 (關閉)" : trueGamma.toFixed(2);
+        metricLifetime.textContent = `${apparentLifetimeUs.toFixed(2)} μs`;
+        metricContractedL.textContent = state.mode === "newton"
+          ? "10,000 m (無收縮)"
+          : `${Math.round(contractedAtmosphereM).toLocaleString()} m`;
+
+        const survivalPercent = (survivalProb * 100);
+        metricSurvival.textContent = survivalPercent < 0.01
+          ? "0.00% (幾乎為零)"
+          : `${survivalPercent.toFixed(1)}%`;
+
+        metricMeanDist.textContent = `平均飛行距離：${(meanDistanceM / 1000).toFixed(2)} km`;
+
+        // 更新右上角時鐘標籤說明
+        earthClockSub.textContent = `地球系穿越 10 km 需時：${travelTimeEarthUs.toFixed(2)} μs`;
+        if (state.mode === "newton") {
+          earthRateTag.textContent = "1.00x (絕對時間)";
+          muonRateTag.textContent = "1.00x (無時間膨脹)";
+          muonClockSub.textContent = `經典預測：僅能飛 ${Math.round(meanDistanceM)} m`;
+        } else if (state.mode === "earth") {
+          earthRateTag.textContent = "1.00x 正常流逝";
+          muonRateTag.textContent = `變慢 ${trueGamma.toFixed(2)}x`;
+          muonClockSub.textContent = `到達地表時渺子僅過 ${properTravelTimeUs.toFixed(2)} μs`;
+        } else {
+          earthRateTag.textContent = `大氣壓縮 ${trueGamma.toFixed(2)}x`;
+          muonRateTag.textContent = "1.00x 渺子原時";
+          muonClockSub.textContent = `穿越 ${Math.round(contractedAtmosphereM)} m 僅需 ${properTravelTimeUs.toFixed(2)} μs`;
+        }
+
+        updateInsightText(trueGamma, apparentLifetimeUs, contractedAtmosphereM, meanDistanceM, survivalPercent);
+      }
+
+      function updateInsightText(gamma, lifetimeUs, contractedL, meanDistM, survivalPct) {
+        if (state.mode === "newton") {
+          physicsInsightBox.innerHTML = `
+            <strong>⚠️ 經典牛頓物理的矛盾：</strong><br>
+            若不考慮相對論，時間對所有觀察者都一樣。渺子平均壽命僅 <strong>2.20 μs</strong>，即使以 <strong>${state.beta.toFixed(4)}c</strong> 飛行，平均也只能前進 <strong>${Math.round(meanDistM)} 公尺</strong>（在高度 ${(10 - meanDistM / 1000).toFixed(2)} km 處便衰變），地表幾乎不可能測得渺子——這與真實實驗結果完全矛盾！
+          `;
+        } else if (state.mode === "earth") {
+          physicsInsightBox.innerHTML = `
+            <strong>🌍 地球觀察者視角（時間膨脹）：</strong><br>
+            在地球實驗室看來，大氣層厚度維持 <strong>10,000 公尺</strong>，但高速運動使渺子內部的物理衰變過程變慢了 <strong>${gamma.toFixed(2)} 倍</strong>，表觀平均壽命延長為 <strong>${lifetimeUs.toFixed(2)} μs</strong>，使其平均能飛行 <strong>${(meanDistM / 1000).toFixed(2)} 公里</strong>，約 <strong>${survivalPct.toFixed(1)}%</strong> 的渺子能成功抵達地表偵測器。
+          `;
+        } else {
+          physicsInsightBox.innerHTML = `
+            <strong>⚡ 渺子自身視角（長度收縮）：</strong><br>
+            在渺子自己的靜止參考系中，它的內部時鐘以正常速度走完 <strong>2.20 μs</strong>（沒有時間膨脹）。但地球與大氣層正以 <strong>${state.beta.toFixed(4)}c</strong> 迎面撞來，導致原本 10 公里的大氣層發生勞倫茲長度收縮，厚度僅剩 <strong>${Math.round(contractedL).toLocaleString()} 公尺</strong>！因此它能在衰變前瞬間撞上地表。
+          `;
+        }
+      }
+
+      // ==========================================================================
+      // 初始化背景星空與對流層雲朵
+      // ==========================================================================
+      function initScenery() {
+        state.stars = [];
+        for (let i = 0; i < 65; i++) {
+          state.stars.push({
+            xRatio: Math.random(),
+            yRatio: Math.random() * 0.45, // 集中在高空
+            size: Math.random() * 1.8 + 0.5,
+            alpha: Math.random() * 0.7 + 0.2,
+            twinkleSpeed: Math.random() * 2 + 1
+          });
+        }
+
+        state.clouds = [];
+        for (let i = 0; i < 6; i++) {
+          state.clouds.push({
+            xRatio: (i / 6) + Math.random() * 0.1,
+            altMeters: 1500 + Math.random() * 3200, // 1.5km ~ 4.7km 對流層雲層
+            widthRatio: 0.14 + Math.random() * 0.12,
+            speed: (Math.random() * 0.008 + 0.004) * (i % 2 === 0 ? 1 : -1)
+          });
+        }
+      }
+
+      // ==========================================================================
+      // 粒子生成：宇宙射線撞擊 -> 產生渺子束
+      // ==========================================================================
+      function spawnMuonBatch(count = 1, isHighlightBatch = false) {
+        const effectiveGamma = state.mode === "newton" ? 1.0 : state.gamma;
+        const speedMPerUs = state.beta * C_M_PER_US;
+
+        // 若是手動發射整批，重置參考時鐘以便清晰觀察該批次的時間對比
+        if (isHighlightBatch) {
+          state.refEarthTimeUs = 0;
+          state.refMuonTimeUs = 0;
+          state.refClockActive = true;
+        }
+
+        for (let i = 0; i < count; i++) {
+          // 在水平安全範圍內隨機分布 (避開左側刻度尺與右側 HUD)
+          const laneXRatio = count === 1
+            ? 0.22 + Math.random() * 0.42
+            : 0.18 + Math.random() * 0.48;
+
+          // 量子隨機衰變壽命：符合指數分布 t_proper = -tau_0 * ln(U)
+          const u = Math.max(1e-7, Math.random());
+          const sampledProperLifetimeUs = -TAU0_US * Math.log(u);
+
+          // 地球系下該顆渺子能存活的時間與最大飛行距離
+          const maxEarthLifetimeUs = sampledProperLifetimeUs * effectiveGamma;
+          const maxTravelDistanceM = speedMPerUs * maxEarthLifetimeUs;
+
+          // 宇宙射線從 15 km 俯衝至 10 km 撞擊空氣分子
+          const delaySec = count > 1 ? Math.random() * 0.45 : 0;
+
+          state.cosmicRays.push({
+            xRatio: laneXRatio,
+            altM: TOP_SKY_METERS,
+            delay: delaySec,
+            spawnedMuon: false,
+            muonData: {
+              xRatio: laneXRatio,
+              vxRatio: (Math.random() - 0.5) * 0.012, // 微微散射角度
+              altM: H0_METERS,
+              maxTravelM: maxTravelDistanceM,
+              traveledM: 0,
+              earthAgeUs: 0,
+              muonAgeUs: 0,
+              isHighlight: isHighlightBatch && i === 0,
+              trail: []
+            }
+          });
+        }
+      }
+
+      // ==========================================================================
+      // 更新模擬物理步進
+      // ==========================================================================
+      function updateSimulation(dtSec) {
+        if (state.isPaused) return;
+
+        // 慢動作倍率：正常速度下讓 33.4 μs 的飛行過程約需 1.6 秒呈現（方便肉眼觀察）
+        // 慢動作則再放慢 4 倍
+        const simTimeScale = state.isSlowMo ? 0.25 : 1.0;
+        // 物理微秒推進量：每秒對應約 22 μs 的物理時間
+        const dEarthUs = dtSec * 22.0 * simTimeScale;
+
+        const effectiveGamma = state.mode === "newton" ? 1.0 : state.gamma;
+        const dMuonUs = dEarthUs / effectiveGamma;
+        const speedMPerUs = state.beta * C_M_PER_US;
+
+        // 連續宇宙射線背景流
+        if (state.autoStream) {
+          state.streamTimer += dtSec * simTimeScale;
+          if (state.streamTimer >= 0.14) {
+            state.streamTimer = 0;
+            spawnMuonBatch(1, false);
+          }
+        }
+
+        // 更新雲朵飄動
+        for (const c of state.clouds) {
+          c.xRatio += c.speed * dtSec;
+          if (c.xRatio > 0.85) c.xRatio = 0.05;
+          if (c.xRatio < 0.05) c.xRatio = 0.85;
+        }
+
+        // 偵測器閃爍衰減
+        if (state.detectorFlash > 0) {
+          state.detectorFlash = Math.max(0, state.detectorFlash - dtSec * 3.5);
+        }
+
+        // 更新參考雙時鐘
+        if (state.refClockActive) {
+          state.refEarthTimeUs += dEarthUs;
+          state.refMuonTimeUs += dMuonUs;
+          const maxRefTime = (H0_METERS / speedMPerUs) * 1.15;
+          if (state.refEarthTimeUs >= maxRefTime) {
+            state.refClockActive = false;
+          }
+        }
+
+        // 1. 更新高空宇宙射線質子 (15 km -> 10 km)
+        for (let i = state.cosmicRays.length - 1; i >= 0; i--) {
+          const cr = state.cosmicRays[i];
+          if (cr.delay > 0) {
+            cr.delay -= dtSec * simTimeScale;
+            continue;
+          }
+
+          cr.altM -= C_M_PER_US * dEarthUs * 1.05;
+          if (cr.altM <= H0_METERS) {
+            // 撞擊 10 km 處空氣分子，產生碰撞閃光並釋放渺子
+            state.totalSpawned++;
+            state.muons.push(cr.muonData);
+            state.decayFlashes.push({
+              xRatio: cr.xRatio,
+              altM: H0_METERS,
+              age: 0,
+              maxAge: 0.35,
+              type: "collision"
+            });
+            state.cosmicRays.splice(i, 1);
+            updateDetectorUI();
+          }
+        }
+
+        // 2. 更新飛行中的渺子 (10 km -> 0 km)
+        for (let i = state.muons.length - 1; i >= 0; i--) {
+          const m = state.muons[i];
+          const stepM = speedMPerUs * dEarthUs;
+
+          m.traveledM += stepM;
+          m.altM = H0_METERS - m.traveledM;
+          m.earthAgeUs += dEarthUs;
+          m.muonAgeUs += dMuonUs;
+          m.xRatio += m.vxRatio * dtSec * simTimeScale;
+
+          // 記錄軌跡歷史
+          m.trail.push({ xRatio: m.xRatio, altM: Math.max(0, m.altM) });
+          if (m.trail.length > 14) m.trail.shift();
+
+          // 檢查是否已經抵達地表 (0 m)
+          if (m.altM <= 0) {
+            state.totalDetected++;
+            state.detectorFlash = 1.0;
+            state.decayFlashes.push({
+              xRatio: m.xRatio,
+              altM: 0,
+              age: 0,
+              maxAge: 0.55,
+              type: "detect"
+            });
+            state.muons.splice(i, 1);
+            updateDetectorUI();
+            continue;
+          }
+
+          // 檢查是否在半空中發生放射性衰變
+          if (m.traveledM >= m.maxTravelM) {
+            state.totalDecayed++;
+            state.decayFlashes.push({
+              xRatio: m.xRatio,
+              altM: m.altM,
+              age: 0,
+              maxAge: 0.65,
+              type: "decay"
+            });
+            state.muons.splice(i, 1);
+            updateDetectorUI();
+          }
+        }
+
+        // 3. 更新衰變與偵測閃光特效
+        for (let i = state.decayFlashes.length - 1; i >= 0; i--) {
+          const f = state.decayFlashes[i];
+          f.age += dtSec * simTimeScale;
+          if (f.age >= f.maxAge) {
+            state.decayFlashes.splice(i, 1);
+          }
+        }
+
+        // 更新右上角時鐘顯示
+        earthClockDisplay.textContent = `${state.refEarthTimeUs.toFixed(2)} μs`;
+        muonClockDisplay.textContent = `${state.refMuonTimeUs.toFixed(2)} μs`;
+      }
+
+      function updateDetectorUI() {
+        detectorHitCount.textContent = state.totalDetected.toLocaleString();
+        detectorStatsSub.textContent = `已誕生：${state.totalSpawned.toLocaleString()} 顆 ｜ 半空衰變：${state.totalDecayed.toLocaleString()} 顆`;
+      }
+
+      // ==========================================================================
+      // Canvas 垂直大氣層剖面繪製引擎
+      // ==========================================================================
+      function resizeCanvas() {
+        const rect = stageContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      /**
+       * 核心座標轉換：將物理高度 (altM: 0 ~ 15,000 m) 映射至畫布 Y 座標
+       * 在「渺子自身視角 (mode === 'muon')」下，10 km 以下的大氣層發生勞倫茲長度收縮！
+       */
+      function altToCanvasY(altM, height) {
+        const topMargin = 48;
+        const groundY = height - 74;
+        const drawableH = groundY - topMargin;
+
+        if (state.mode !== "muon") {
+          // 經典牛頓與地球觀察者視角：線性比例尺 (0 km ~ 15 km)
+          const ratio = Math.max(0, Math.min(1, altM / TOP_SKY_METERS));
+          return groundY - ratio * drawableH;
+        } else {
+          // 渺子自身視角（長度收縮）：
+          // 為了讓使用者視覺上震撼地看到「10 km 大氣層被壓縮成薄薄一層」，
+          // 我們將收縮後的厚度 L = 10000 / gamma 與視覺比例尺結合（保留最小可見厚度以利呈現粒子飛行）
+          const visualCompression = Math.max(0.065, 1 / state.gamma);
+          const contractedSkyFraction = 0.6667 * visualCompression; // 原本 10km 佔 2/3 畫面
+
+          if (altM <= H0_METERS) {
+            const localRatio = Math.max(0, altM / H0_METERS);
+            return groundY - localRatio * (drawableH * contractedSkyFraction);
+          } else {
+            // 10 km ~ 15 km 之間的高空宇宙射線區段
+            const upperRatio = Math.min(1, (altM - H0_METERS) / (TOP_SKY_METERS - H0_METERS));
+            const spawnY = groundY - drawableH * contractedSkyFraction;
+            return spawnY - upperRatio * (spawnY - topMargin);
+          }
+        }
+      }
+
+      function renderCanvas(timestamp) {
+        const width = canvas.width / (window.devicePixelRatio || 1);
+        const height = canvas.height / (window.devicePixelRatio || 1);
+        const groundY = height - 74;
+        const spawnY = altToCanvasY(H0_METERS, height);
+
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. 繪製深空夜色到地表大氣藍光的漸層背景
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0.0, "#02040a");
+        skyGrad.addColorStop(0.32, "#060d1f");
+        skyGrad.addColorStop(0.72, "#0b1d3a");
+        skyGrad.addColorStop(1.0, "#10315c");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, groundY);
+
+        // 2. 繪製高空星辰
+        const timeSec = timestamp * 0.001;
+        for (const s of state.stars) {
+          const sx = s.xRatio * width;
+          const sy = s.yRatio * spawnY;
+          const twinkle = 0.65 + 0.35 * Math.sin(timeSec * s.twinkleSpeed + s.xRatio * 10);
+          ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. 在「渺子視角」下，繪製迎面高速衝來的氣流速度線 (Motion Lines)
+        if (state.mode === "muon" && !state.isPaused) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(168, 85, 247, 0.14)";
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 14; i++) {
+            const lx = ((i * 97) % (width - 140)) + 90;
+            const speedOffset = (timeSec * 650 + i * 130) % (height - 100);
+            const ly = height - 80 - speedOffset;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx, ly - 38);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 4. 繪製對流層雲層 (在渺子視角下雲朵也會隨大氣層一起扁平收縮！)
+        const cloudSquashY = state.mode === "muon" ? Math.max(0.18, 1 / Math.sqrt(state.gamma)) : 1.0;
+        for (const c of state.clouds) {
+          const cy = altToCanvasY(c.altMeters, height);
+          if (cy < groundY - 8 && cy > spawnY + 6) {
+            const cx = c.xRatio * width;
+            const cw = c.widthRatio * width;
+            const ch = 18 * cloudSquashY;
+
+            ctx.save();
+            ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cw * 0.5, ch, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx - cw * 0.25, cy + ch * 0.2, cw * 0.32, ch * 0.8, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx + cw * 0.25, cy + ch * 0.2, cw * 0.35, ch * 0.85, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // 5. 繪製「10 km 渺子誕生高度線」與「經典物理極限線 (9.34 km)」
+        // 10 km 誕生線
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = "rgba(168, 85, 247, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(82, spawnY);
+        ctx.lineTo(width - 20, spawnY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#d8b4fe";
+        ctx.font = "600 12px sans-serif";
+        const contractedL = Math.round(H0_METERS / state.gamma);
+        const spawnBannerText = state.mode === "muon"
+          ? `⚡ 渺子誕生層（大氣層已收縮為 ${contractedL.toLocaleString()} m！）`
+          : "⚡ 渺子誕生高度：10.0 km（高能宇宙射線撞擊大氣層）";
+        ctx.fillText(spawnBannerText, 92, spawnY - 8);
+        ctx.restore();
+
+        // 在經典牛頓模式下，額外標示「經典平均衰變深度 (660 m)」警戒線
+        if (state.mode === "newton") {
+          const classicLimitAlt = H0_METERS - (state.beta * C_M_PER_US * TAU0_US);
+          const classicLimitY = altToCanvasY(classicLimitAlt, height);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.75)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(82, classicLimitY);
+          ctx.lineTo(width - 20, classicLimitY);
+          ctx.stroke();
+
+          ctx.fillStyle = "#fda4af";
+          ctx.font = "600 11px sans-serif";
+          ctx.fillText(`❌ 經典物理平均衰變高度 (${(classicLimitAlt / 1000).toFixed(2)} km) — 無法抵達地表`, 92, classicLimitY + 14);
+          ctx.restore();
+        }
+
+        // 6. 繪製左側垂直大氣高度比例尺 (0 km ~ 15 km)
+        drawAltitudeScale(width, height, groundY);
+
+        // 7. 繪製地表實驗室與閃爍體粒子偵測器 (0 km)
+        drawGroundAndDetector(width, height, groundY);
+
+        // 8. 繪製高能宇宙射線質子軌跡 (15 km -> 10 km)
+        for (const cr of state.cosmicRays) {
+          if (cr.delay > 0) continue;
+          const x = cr.xRatio * width;
+          const y = altToCanvasY(cr.altM, height);
+
+          ctx.save();
+          const grad = ctx.createLinearGradient(x, y - 36, x, y);
+          grad.addColorStop(0, "rgba(168, 85, 247, 0)");
+          grad.addColorStop(1, "rgba(192, 132, 252, 0.95)");
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(x, Math.max(20, y - 36));
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = "#f3e8ff";
+          ctx.beginPath();
+          ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 9. 繪製飛行中的渺子與霓虹尾跡
+        for (const m of state.muons) {
+          const x = m.xRatio * width;
+          const y = altToCanvasY(m.altM, height);
+
+          // 繪製發光尾跡
+          if (m.trail.length > 1) {
+            ctx.save();
+            ctx.beginPath();
+            for (let j = 0; j < m.trail.length; j++) {
+              const pt = m.trail[j];
+              const px = pt.xRatio * width;
+              const py = altToCanvasY(pt.altM, height);
+              if (j === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = m.isHighlight
+              ? "rgba(250, 204, 21, 0.85)"
+              : "rgba(34, 211, 238, 0.55)";
+            ctx.lineWidth = m.isHighlight ? 3.2 : 2.0;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 繪製渺子粒子核心與光暈
+          ctx.save();
+          ctx.shadowBlur = m.isHighlight ? 16 : 10;
+          ctx.shadowColor = m.isHighlight ? "#facc15" : "#22d3ee";
+          ctx.fillStyle = m.isHighlight ? "#fef08a" : "#cffafe";
+          ctx.beginPath();
+          ctx.arc(x, y, m.isHighlight ? 4.5 : 3.0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 10. 繪製碰撞、半空衰變產物（電子與微中子）以及地表偵測閃光
+        for (const f of state.decayFlashes) {
+          const x = f.xRatio * width;
+          const y = altToCanvasY(f.altM, height);
+          const progress = f.age / f.maxAge;
+          const alpha = 1 - progress;
+
+          ctx.save();
+          if (f.type === "collision") {
+            // 宇宙射線撞擊空氣分子火花
+            ctx.strokeStyle = `rgba(192, 132, 252, ${alpha})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(x, y, 4 + progress * 14, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (f.type === "decay") {
+            // 半空衰變閃光 + 噴射出的電子 (e-) 與微中子 (ν) 雙叉軌跡
+            const radius = 5 + progress * 18;
+            ctx.fillStyle = `rgba(244, 63, 94, ${alpha * 0.45})`;
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 衰變產物散射線
+            ctx.strokeStyle = `rgba(251, 113, 133, ${alpha})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            // 左側電子軌跡
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - radius * 0.9, y + radius * 1.1);
+            // 右側微中子虛線軌跡
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + radius * 1.1, y + radius * 0.8);
+            ctx.stroke();
+
+            if (progress < 0.65) {
+              ctx.fillStyle = `rgba(254, 205, 211, ${alpha})`;
+              ctx.font = "10px monospace";
+              ctx.fillText("e⁻+ν", x + 8, y + 4);
+            }
+          } else if (f.type === "detect") {
+            // 地表偵測器成功捕捉訊號波紋
+            ctx.strokeStyle = `rgba(16, 185, 129, ${alpha})`;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(x, groundY - 6, 6 + progress * 24, Math.PI, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 11. 畫布左上角當前參考系狀態橫幅
+        drawModeBadgeOnCanvas();
+      }
+
+      function drawAltitudeScale(width, height, groundY) {
+        ctx.save();
+        // 左側半透明刻度背景帶
+        ctx.fillStyle = "rgba(4, 8, 18, 0.55)";
+        ctx.fillRect(0, 0, 78, groundY);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(78, 20);
+        ctx.lineTo(78, groundY);
+        ctx.stroke();
+
+        const ticks = [15000, 12000, 10000, 8000, 6000, 4000, 2000, 0];
+        ctx.font = "11px monospace";
+        ctx.textAlign = "right";
+
+        for (const alt of ticks) {
+          // 在渺子視角下，為避免中間刻度過度重疊，只顯示關鍵高度 (15km, 10km, 5km, 0km)
+          if (state.mode === "muon" && ![15000, 10000, 0].includes(alt)) continue;
+
+          const y = altToCanvasY(alt, height);
+          ctx.strokeStyle = alt === 10000 ? "#c084fc" : "rgba(148, 163, 184, 0.45)";
+          ctx.beginPath();
+          ctx.moveTo(68, y);
+          ctx.lineTo(78, y);
+          ctx.stroke();
+
+          ctx.fillStyle = alt === 10000 ? "#d8b4fe" : "#94a3b8";
+          let label = `${(alt / 1000).toFixed(0)} km`;
+          if (state.mode === "muon" && alt === 10000) {
+            label = `${(H0_METERS / state.gamma / 1000).toFixed(2)}km`;
+          }
+          ctx.fillText(label, 63, y + 4);
+        }
+
+        // 標示外太空與對流層文字
+        ctx.textAlign = "left";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.65)";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("🌌 外太空 (15 km)", 92, altToCanvasY(14400, height));
+        if (state.mode !== "muon") {
+          ctx.fillText("☁️ 對流層 / 雲層", 92, altToCanvasY(3200, height));
+        }
+        ctx.restore();
+      }
+
+      function drawGroundAndDetector(width, height, groundY) {
+        ctx.save();
+        // 地殼岩層漸層
+        const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+        groundGrad.addColorStop(0, "#0f292e");
+        groundGrad.addColorStop(0.2, "#091522");
+        groundGrad.addColorStop(1, "#030712");
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, groundY, width, height - groundY);
+
+        // 地表發光地平線
+        ctx.strokeStyle = state.detectorFlash > 0.1
+          ? `rgba(16, 185, 129, ${0.55 + state.detectorFlash * 0.45})`
+          : "rgba(34, 211, 238, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(width, groundY);
+        ctx.stroke();
+
+        // 橫跨地表中央的閃爍體粒子偵測器陣列 (Scintillator Detector)
+        const detX = width * 0.15;
+        const detW = width * 0.54;
+        const detH = 16;
+
+        ctx.fillStyle = state.detectorFlash > 0.05
+          ? `rgba(16, 185, 129, ${0.22 + state.detectorFlash * 0.45})`
+          : "rgba(16, 185, 129, 0.16)";
+        ctx.strokeStyle = state.detectorFlash > 0.05 ? "#34d399" : "rgba(16, 185, 129, 0.65)";
+        ctx.lineWidth = 1.5;
+
+        ctx.beginPath();
+        ctx.roundRect(detX, groundY - detH + 2, detW, detH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // 偵測器感測格線
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.3)";
+        ctx.lineWidth = 1;
+        const segments = 12;
+        for (let i = 1; i < segments; i++) {
+          const sx = detX + (detW / segments) * i;
+          ctx.beginPath();
+          ctx.moveTo(sx, groundY - detH + 3);
+          ctx.lineTo(sx, groundY + 1);
+          ctx.stroke();
+        }
+
+        // 地表實驗室標籤
+        ctx.fillStyle = "#6ee7b7";
+        ctx.font = "600 12px sans-serif";
+        ctx.fillText("🔬 海平面實驗室與渺子閃爍體偵測器陣列 (0.0 km)", detX + 10, groundY + 24);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px sans-serif";
+        const statusMsg = state.mode === "muon"
+          ? "⚠️ 渺子視角：地表正以接近光速向上迎面撞來！"
+          : `即時累計捕捉：${state.totalDetected.toLocaleString()} 顆渺子`;
+        ctx.fillText(statusMsg, detX + 10, groundY + 43);
+        ctx.restore();
+      }
+
+      function drawModeBadgeOnCanvas() {
+        ctx.save();
+        let title = "";
+        let accent = "#22d3ee";
+        if (state.mode === "newton") {
+          title = "目前視角：經典牛頓物理（無相對論效應）";
+          accent = "#f43f5e";
+        } else if (state.mode === "earth") {
+          title = "目前視角：地球觀察者（時間膨脹：渺子時鐘變慢）";
+          accent = "#22d3ee";
+        } else {
+          title = "目前視角：渺子自身（長度收縮：大氣層壓縮變薄）";
+          accent = "#c084fc";
+        }
+
+        ctx.fillStyle = "rgba(6, 12, 26, 0.82)";
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(90, 14, 365, 32, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = accent;
+        ctx.font = "700 12.5px sans-serif";
+        ctx.fillText(title, 104, 34);
+        ctx.restore();
+      }
+
+      // ==========================================================================
+      // 互動事件綁定
+      // ==========================================================================
+      function setMode(newMode) {
+        state.mode = newMode;
+        btnModeNewton.classList.toggle("active", newMode === "newton");
+        btnModeEarth.classList.toggle("active", newMode === "earth");
+        btnModeMuon.classList.toggle("active", newMode === "muon");
+
+        // 切換模式時重置統計並立即發射一批觀察差異
+        resetSimulation(false);
+        calculatePhysics();
+        spawnMuonBatch(40, true);
+      }
+
+      function resetSimulation(clearAndIdle = false) {
+        state.totalSpawned = 0;
+        state.totalDetected = 0;
+        state.totalDecayed = 0;
+        state.cosmicRays = [];
+        state.muons = [];
+        state.decayFlashes = [];
+        state.refEarthTimeUs = 0;
+        state.refMuonTimeUs = 0;
+        state.refClockActive = false;
+        state.detectorFlash = 0;
+        updateDetectorUI();
+
+        if (!clearAndIdle) {
+          spawnMuonBatch(25, true);
+        }
+      }
+
+      btnModeNewton.addEventListener("click", () => setMode("newton"));
+      btnModeEarth.addEventListener("click", () => setMode("earth"));
+      btnModeMuon.addEventListener("click", () => setMode("muon"));
+
+      speedSlider.addEventListener("input", (e) => {
+        state.beta = parseFloat(e.target.value);
+        calculatePhysics();
+      });
+
+      document.querySelectorAll(".chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const val = parseFloat(chip.getAttribute("data-v"));
+          state.beta = val;
+          speedSlider.value = val.toFixed(4);
+          calculatePhysics();
+          spawnMuonBatch(35, true);
+        });
+      });
+
+      btnSpawnBatch.addEventListener("click", () => {
+        if (state.isPaused) {
+          state.isPaused = false;
+          btnPause.textContent = "⏸️ 暫停模擬";
+          btnPause.classList.remove("active-toggle");
+        }
+        spawnMuonBatch(100, true);
+      });
+
+      btnSlowMo.addEventListener("click", () => {
+        state.isSlowMo = !state.isSlowMo;
+        btnSlowMo.textContent = state.isSlowMo ? "🐢 慢動作播放：開啟 (0.25x)" : "🐢 慢動作播放：關閉";
+        btnSlowMo.classList.toggle("active-toggle", state.isSlowMo);
+      });
+
+      btnPause.addEventListener("click", () => {
+        state.isPaused = !state.isPaused;
+        btnPause.textContent = state.isPaused ? "▶️ 繼續模擬" : "⏸️ 暫停模擬";
+        btnPause.classList.toggle("active-toggle", state.isPaused);
+      });
+
+      btnAutoStream.addEventListener("click", () => {
+        state.autoStream = !state.autoStream;
+        btnAutoStream.textContent = state.autoStream ? "🔁 連續宇宙射線：開啟" : "🔁 連續宇宙射線：關閉";
+        btnAutoStream.classList.toggle("active-toggle", !state.autoStream);
+      });
+
+      btnReset.addEventListener("click", () => {
+        resetSimulation(false);
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // ==========================================================================
+      // 主動畫迴圈
+      // ==========================================================================
+      let lastTimeMs = 0;
+      function animationLoop(timestamp) {
+        if (!lastTimeMs) lastTimeMs = timestamp;
+        const dtSec = Math.min(0.05, (timestamp - lastTimeMs) / 1000);
+        lastTimeMs = timestamp;
+
+        updateSimulation(dtSec);
+        renderCanvas(timestamp);
+
+        requestAnimationFrame(animationLoop);
+      }
+
+      // 啟動初始化
+      window.addEventListener("load", () => {
+        resizeCanvas();
+        initScenery();
+        calculatePhysics();
+        spawnMuonBatch(50, true);
+        requestAnimationFrame(animationLoop);
+      });
+    })();
+  </script>
+</body>
+</html>

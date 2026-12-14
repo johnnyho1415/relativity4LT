@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>狹義相對論：長度收縮的「測量真相」互動實驗室</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-lab: #02040a;
+      --panel-bg: #0b101d;
+      --border-lab: #1e293b;
+      --train-accent: #10b981;
+      --platform-accent: #f59e0b;
+      --laser-red: #ef4444;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: var(--bg-lab);
+      color: #f1f5f9;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 精密儀器微光與暗室網格背景 */
+    .lab-grid-bg {
+      background-image: 
+        linear-gradient(to right, rgba(30, 41, 59, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.28) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* 自訂滑桿樣式 */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid #334155;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+    }
+
+    /* 脈衝發光效果 */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 24px rgba(239, 68, 68, 0.85); }
+    }
+    .laser-badge-glow {
+      animation: pulseGlow 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lab-grid-bg">
+
+  <!-- 頂部：核心公式看板與實驗室標題 -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-6 py-2.5 shadow-lg z-20">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <!-- 標題區 -->
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 laser-badge-glow"></span>
+            <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-white">
+              狹義相對論：長度收縮的「測量真相」
+            </h1>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            靜止原長 <span class="text-emerald-400 font-mono-tech font-bold">L₀ = 300.0 m</span> · 
+            光速 <span class="text-sky-400 font-mono-tech font-bold">c = 300 m/μs</span> · 
+            雙視角時間膨脹與同時性驗證
+          </p>
+        </div>
+        <!-- 手機版音效按鈕 -->
+        <button id="btnAudioMobile" class="lg:hidden px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+          🔊 音效：開
+        </button>
+      </div>
+
+      <!-- 核心測長公式看板 -->
+      <div class="flex flex-wrap items-center justify-center lg:justify-end gap-2 sm:gap-3 bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-inner">
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm md:text-base font-bold">
+          <span class="text-slate-400">測長公式：</span>
+          <span class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono-tech">
+            測得長度 L = 列車速度 v × 通過雷射門的時間 Δt
+          </span>
+        </div>
+        <div class="h-5 w-px bg-slate-700 hidden sm:block"></div>
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-mono-tech">
+          <span class="text-slate-400">勞倫茲因子</span>
+          <span class="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 font-bold">
+            γ = 1/√(1 - v²/c²) = <span id="headerGamma" class="text-white">2.000</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 控制面板：三步驟教學引導 + 視角切換 + 速度滑桿 -->
+  <section class="bg-slate-900/80 border-b border-slate-800 px-3 sm:px-6 py-2.5 z-10 backdrop-blur-sm">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2.5">
+      
+      <!-- 第一排：三步驟引導按鈕 + 播放控制 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- 三步驟引導 -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">課堂引導：</span>
+          <button id="btnStep1" class="step-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition active:scale-95 bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700">
+            步驟 1：靜止校準 (0.01c)
+          </button>
+          <button id="btnStep2" class="step-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition active:scale-95 bg-sky-600 border-sky-400 text-white shadow-md shadow-sky-900/40">
+            步驟 2：加速至 0.866c (γ=2)
+          </button>
+          <button id="btnStep3" class="step-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition active:scale-95 bg-slate-800 border-slate-700 text-amber-300 hover:bg-slate-700">
+            步驟 3：雙光點快照 (同時測量)
+          </button>
+        </div>
+
+        <!-- 動作控制按鈕群 -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button id="btnReplay" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center gap-1">
+            <span>↻</span> 重新發射
+          </button>
+          <button id="btnPlayPause" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs sm:text-sm font-bold transition active:scale-95">
+            ⏸ 暫停
+          </button>
+          <!-- 逐格播放控制 -->
+          <div class="flex items-center bg-slate-950 rounded-lg border border-slate-700 p-0.5">
+            <button id="btnStepBack" class="px-2 py-1 rounded-md hover:bg-slate-800 text-slate-200 text-xs font-bold transition active:scale-95" title="向後退一格">
+              ⏮ 上一格
+            </button>
+            <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+            <button id="btnStepForward" class="px-2 py-1 rounded-md hover:bg-slate-800 text-sky-300 text-xs font-bold transition active:scale-95" title="向前進一格 (逐格觀察同時閃光)">
+              ⏭ 下一格
+            </button>
+          </div>
+          <button id="btnFlashNow" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 border border-rose-400/50 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 flex items-center gap-1" title="切換暗室雙色閃光與同時性驗證模式">
+            <span>⚡</span> 閃光快照
+          </button>
+          <button id="btnToggleCCTV" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-200 transition active:scale-95" title="在列車組視角中顯示或隱藏月台監控攝影機">
+            👁 隱藏月台攝影機
+          </button>
+          <button id="btnAudioDesktop" class="hidden lg:flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">
+            🔊 音效：開
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二排：視角模式切換 + 自由速度滑桿 + 教學提示條 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1 border-t border-slate-800/80">
+        <!-- 視角切換 -->
+        <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 self-start">
+          <button data-view="dual" class="view-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-white border border-slate-600 transition">
+            雙視角上下對比
+          </button>
+          <button data-view="train" class="view-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-emerald-300 transition">
+            僅列車組視角
+          </button>
+          <button data-view="platform" class="view-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-amber-300 transition">
+            僅月台組視角
+          </button>
+        </div>
+
+        <!-- 速度滑桿 -->
+        <div class="flex-1 max-w-xl flex items-center gap-3 bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800">
+          <label for="speedSlider" class="text-xs font-bold text-slate-300 whitespace-nowrap">
+            列車速度 <span class="text-sky-400 font-mono-tech">v</span>：
+          </label>
+          <input id="speedSlider" type="range" min="0.01" max="0.90" step="0.002" value="0.866" class="lab-slider flex-1" />
+          <div class="flex items-center gap-2 font-mono-tech text-xs sm:text-sm font-bold whitespace-nowrap">
+            <span id="sliderBetaText" class="text-sky-300">0.866c</span>
+            <span class="text-slate-500">|</span>
+            <span id="sliderSpeedText" class="text-slate-200">259.8 m/μs</span>
+          </div>
+        </div>
+
+        <!-- 動態教學重點提示膠囊 -->
+        <div id="pedagogyBanner" class="text-xs px-3 py-1.5 rounded-xl bg-sky-950/70 border border-sky-700/50 text-sky-200 font-medium">
+          💡 觀察重點：比較上下兩組碼錶走速與「叮／噹」聲響間隔！
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 中央主模擬畫布區 -->
+  <main class="flex-1 relative flex flex-col min-h-[380px] sm:min-h-[440px]">
+    <div id="canvasWrapper" class="relative w-full flex-1 overflow-hidden">
+      <canvas id="simCanvas" class="block w-full h-full"></canvas>
+    </div>
+  </main>
+
+  <!-- 底部：並排雙組「測長計算機面板」 -->
+  <footer class="bg-slate-900/95 border-t border-slate-800 px-3 sm:px-6 py-3 z-20 shadow-2xl">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+      
+      <!-- 左側面板：列車組計算機 (Proper Frame) -->
+      <div class="bg-slate-950/90 border border-emerald-500/40 rounded-2xl p-3 sm:p-3.5 relative overflow-hidden shadow-lg">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
+        <div class="flex items-center justify-between mb-2 pl-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-extrabold border border-emerald-500/30">
+              列車組視角（靜止參考系）
+            </span>
+            <span class="text-xs text-slate-400 hidden sm:inline">雷射門掃過車頭 → 車尾</span>
+          </div>
+          <span id="trainStatusBadge" class="text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">
+            準備測量
+          </span>
+        </div>
+
+        <div class="pl-2 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 rounded-xl px-3 py-2 border border-slate-800 font-mono-tech">
+          <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col">
+              <span class="text-[10px] text-slate-400">相對速度 v</span>
+              <span id="calcTrainV" class="font-bold text-slate-100">259.8 m/μs</span>
+            </div>
+            <span class="text-slate-500 font-bold text-base">×</span>
+            <div class="flex flex-col">
+              <span id="calcTrainDtLabel" class="text-[10px] text-emerald-400">車廂碼錶 Δt₀ (原時)</span>
+              <span id="calcTrainDt" class="font-bold text-emerald-300">0.000 μs</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 font-bold text-lg">=</span>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-400">測得列車長度 L₀</div>
+              <div id="calcTrainL" class="text-lg sm:text-xl font-black text-emerald-400">
+                0.0 m
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側面板：月台組計算機 (Platform Frame) -->
+      <div class="bg-slate-950/90 border border-amber-500/40 rounded-2xl p-3 sm:p-3.5 relative overflow-hidden shadow-lg">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500"></div>
+        <div class="flex items-center justify-between mb-2 pl-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-extrabold border border-amber-500/30">
+              月台組視角（地面參考系）
+            </span>
+            <span class="text-xs text-slate-400 hidden sm:inline">高速列車衝過固定雷射門</span>
+          </div>
+          <span id="platformStatusBadge" class="text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">
+            準備測量
+          </span>
+        </div>
+
+        <div class="pl-2 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 rounded-xl px-3 py-2 border border-slate-800 font-mono-tech">
+          <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col">
+              <span class="text-[10px] text-slate-400">列車速度 v</span>
+              <span id="calcPlatformV" class="font-bold text-slate-100">259.8 m/μs</span>
+            </div>
+            <span class="text-slate-500 font-bold text-base">×</span>
+            <div class="flex flex-col">
+              <span id="calcPlatformDtLabel" class="text-[10px] text-amber-400">月台碼錶 Δt (=Δt₀/γ)</span>
+              <span id="calcPlatformDt" class="font-bold text-amber-300">0.000 μs</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 font-bold text-lg">=</span>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-400">實測長度 L (=L₀/γ)</div>
+              <div id="calcPlatformL" class="text-lg sm:text-xl font-black text-amber-400">
+                0.0 m
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 狹義相對論：長度收縮的「測量真相」互動模擬引擎
+     * 物理單位設定：
+     *   - 靜止原長 L0 = 300.0 m
+     *   - 光速 c = 300.0 m/μs (微秒) -> 光走過 300m 剛好需要 1.000 μs
+     *
+     * 暗室雙色閃光與同時性相對（步驟 3）：
+     *   - 列車組視角：車廂頭尾兩台綠色相機「同時」閃兩次燈：
+     *       第一次 (τ₁ = 0)：車尾與車頭同時閃【黃光】 -> 整列火車第 1 次全彩亮起！
+     *       第二次 (τ₂ = v·L₀/c²)：車尾與車頭同時閃【藍光】 -> 整列火車第 2 次全彩亮起！
+     *   - 月台組視角（勞倫茲變換）：
+     *       事件 1 (t₁ = 0)：車尾【黃光】先亮（單端微光，車身維持暗灰半透明）
+     *       事件 2 (t₂ = γ·v·L₀/c²)：車頭【黃光】與車尾【藍光】「同時」亮起！
+     *              -> 整列火車全彩亮起 1 次，月台兩台監控攝影機拍下兩光點間距 L = L₀/γ！
+     *       事件 3 (t₃ = 2·γ·v·L₀/c²)：車頭【藍光】最後亮（單端微光）
+     * ============================================================================
+     */
+
+    // 1. 物理常數與系統狀態
+    const L0 = 300.0; // 公尺 (m)
+    const C = 300.0;  // 公尺/微秒 (m/μs)
+
+    const state = {
+      beta: 0.866,               // v / c (0.01 ~ 0.90)
+      viewMode: 'dual',          // 'dual' | 'train' | 'platform'
+      experimentMode: 'laser',   // 'laser' (步驟1&2 雷射門測時) | 'snapshot' (步驟3 暗室雙色閃光)
+      activeStep: 2,             // 1, 2, 3, or 0 (custom)
+      isPlaying: true,
+      audioEnabled: true,
+      hidePlatformCCTVInTrain: false, // 列車組視角隱藏月台攝影機
+
+      // 模擬物理時間 tSim (單位: μs)
+      tSim: -0.35,
+      lastTimestamp: null,
+
+      // 音效與視覺觸發旗標
+      triggered: {
+        trainFront: false,
+        trainRear: false,
+        platformFront: false,
+        platformRear: false,
+        // 步驟3 暗室雙色閃光事件旗標
+        trainFlash1Yellow: false,
+        trainFlash2Blue: false,
+        platEvent1RearYellow: false,
+        platEvent2Simultaneous: false,
+        platEvent3FrontBlue: false
+      },
+
+      // 視覺閃光特效強度 (0.0 ~ 1.0)
+      flashes: {
+        trainFront: 0,
+        trainRear: 0,
+        platformFront: 0,
+        platformRear: 0,
+        trainYellowBoth: 0,
+        trainBlueBoth: 0,
+        platRearYellow: 0,
+        platSimultaneous: 0,
+        platFrontBlue: 0
+      }
+    };
+
+    // 2. Web Audio API 合成器 (無需任何外部音檔)
+    class LabAudioEngine {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, harmonicFreq, duration, volume = 0.18, delay = 0) {
+        if (!state.audioEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(harmonicFreq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration + 0.02);
+        osc2.stop(now + duration + 0.02);
+      }
+
+      // 列車組雷射：清脆高音「叮！」
+      playTrainFront() {
+        this.playTone(1174.66, 2349.32, 0.28, 0.16, 0);
+      }
+
+      // 列車組雷射：雙重高音「叮-叮！」
+      playTrainRear() {
+        this.playTone(1174.66, 2349.32, 0.22, 0.16, 0);
+        this.playTone(1318.51, 2637.02, 0.32, 0.18, 0.11);
+      }
+
+      // 月台組雷射：渾厚中低音「噹！」
+      playPlatformFront() {
+        this.playTone(523.25, 784.00, 0.35, 0.22, 0);
+      }
+
+      // 月台組雷射：雙重渾厚音「噹-噹！」
+      playPlatformRear() {
+        this.playTone(523.25, 784.00, 0.24, 0.22, 0);
+        this.playTone(440.00, 659.25, 0.38, 0.24, 0.12);
+      }
+
+      // 黃光閃爍音效 (暖亮和弦)
+      playYellowFlash() {
+        this.playTone(880.00, 1318.51, 0.26, 0.16, 0);
+      }
+
+      // 藍光閃爍音效 (清亮高音)
+      playBlueFlash() {
+        this.playTone(1046.50, 1567.98, 0.28, 0.16, 0);
+      }
+
+      // 雙光同時亮起捕捉音效 (和諧雙音)
+      playSimultaneousCapture() {
+        this.playTone(659.25, 987.77, 0.34, 0.20, 0);
+        this.playTone(880.00, 1318.51, 0.36, 0.18, 0.03);
+      }
+    }
+
+    const audio = new LabAudioEngine();
+
+    // 3. 物理計算輔助函式
+    function getPhysics() {
+      const beta = state.beta;
+      const gamma = 1.0 / Math.sqrt(1.0 - beta * beta);
+      const v = beta * C; // m/μs
+      const dtTrain = L0 / v; // 列車組通過時間 (原時 μs)
+      const LPlatform = L0 / gamma; // 月台實測收縮長度 (m)
+      const dtPlatform = dtTrain / gamma; // 月台組通過時間 (μs)
+
+      // 步驟3 暗室雙色閃光時間參數：
+      // 列車系兩次同時閃光間隔: Δτ = v * L0 / c²
+      const dtTrainFlashGap = (v * L0) / (C * C);
+      // 月台系中，事件1(車尾黃) -> 事件2(車頭黃+車尾藍同時) -> 事件3(車頭藍)
+      // 每個間隔為 Δt_plat = γ * v * L0 / c²
+      const dtPlatFlashStep = gamma * dtTrainFlashGap;
+
+      return {
+        beta,
+        gamma,
+        v,
+        dtTrain,
+        LPlatform,
+        dtPlatform,
+        dtTrainFlashGap,
+        dtPlatFlashStep
+      };
+    }
+
+    // 取得目前模式下的起止時間範圍
+    function getTimeBounds(phys) {
+      if (state.experimentMode === 'laser') {
+        return {
+          startT: -0.28 * phys.dtTrain,
+          endT: phys.dtTrain * 1.25,
+          span: phys.dtTrain
+        };
+      } else {
+        // 步驟 3：以月台 3 個閃光事件 (0, dtPlatFlashStep, 2*dtPlatFlashStep) 為核心時間軸
+        // 確保在低速 (0.01c) 與高速 (0.866c) 下皆嚴格同步且不延遲
+        const totalEventSpan = Math.max(0.005, 2 * phys.dtPlatFlashStep);
+        return {
+          startT: -0.35 * totalEventSpan,
+          endT: 1.35 * totalEventSpan,
+          span: totalEventSpan
+        };
+      }
+    }
+
+    // 4. 重置並重新發射列車
+    function resetSimulation(autoPlay = true) {
+      const phys = getPhysics();
+      const bounds = getTimeBounds(phys);
+      state.tSim = bounds.startT;
+
+      Object.keys(state.triggered).forEach(k => state.triggered[k] = false);
+      Object.keys(state.flashes).forEach(k => state.flashes[k] = 0);
+      state.isPlaying = autoPlay;
+      updatePlayPauseUI();
+      updateDashboardUI();
+    }
+
+    // 5. DOM 元素綁定與互動事件
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const speedSlider = document.getElementById('speedSlider');
+
+    function updateStepButtonsUI() {
+      const step1 = document.getElementById('btnStep1');
+      const step2 = document.getElementById('btnStep2');
+      const step3 = document.getElementById('btnStep3');
+      const banner = document.getElementById('pedagogyBanner');
+
+      const baseClass = "step-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border transition active:scale-95 ";
+      const inactiveClass = baseClass + "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700";
+
+      step1.className = state.activeStep === 1
+        ? baseClass + "bg-emerald-600 border-emerald-400 text-white shadow-md shadow-emerald-900/40"
+        : inactiveClass;
+
+      step2.className = state.activeStep === 2
+        ? baseClass + "bg-sky-600 border-sky-400 text-white shadow-md shadow-sky-900/40"
+        : inactiveClass;
+
+      step3.className = state.activeStep === 3
+        ? baseClass + "bg-amber-600 border-amber-400 text-white shadow-md shadow-amber-900/40"
+        : baseClass + "bg-slate-800 border-slate-700 text-amber-300 hover:bg-slate-700";
+
+      if (state.activeStep === 1) {
+        banner.innerHTML = "🐢 <b>步驟 1（靜止校準）</b>：龜速移動時 γ ≈ 1.000，兩組碼錶走速一致，測得長度皆為 <b>300.0 m</b>。";
+      } else if (state.activeStep === 2) {
+        banner.innerHTML = "🚀 <b>步驟 2（高速測量）</b>：注意看下方列車內的碼錶走得較慢！月台測得通過時間減半，實測僅 <b>150.0 m</b>。";
+      } else if (state.activeStep === 3) {
+        banner.innerHTML = "🌑 <b>步驟 3（暗室雙色閃光）</b>：列車組兩端同時閃<b>黃光</b>、再同時閃<b>藍光</b>（亮兩次全彩）；月台組看到「<b>車頭黃＋車尾藍</b>」同時亮（亮一次全彩）！";
+      } else {
+        const phys = getPhysics();
+        banner.innerHTML = `🔬 <b>自由實驗模式</b>：v = ${phys.beta.toFixed(3)}c (γ = ${phys.gamma.toFixed(2)})，月台測得長度 L = ${phys.LPlatform.toFixed(1)} m。`;
+      }
+    }
+
+    function updatePlayPauseUI() {
+      const btn = document.getElementById('btnPlayPause');
+      btn.textContent = state.isPlaying ? '⏸ 暫停' : '▶ 繼續';
+    }
+
+    function updateAudioUI() {
+      const text = state.audioEnabled ? '🔊 音效：開' : '🔇 音效：關';
+      document.getElementById('btnAudioDesktop').textContent = text;
+      document.getElementById('btnAudioMobile').textContent = text;
+    }
+
+    function updateCCTVToggleUI() {
+      const btn = document.getElementById('btnToggleCCTV');
+      if (state.hidePlatformCCTVInTrain) {
+        btn.textContent = '👁 顯示月台攝影機';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-600/30 hover:bg-amber-600/40 border border-amber-400/60 text-xs font-bold text-amber-200 transition active:scale-95';
+      } else {
+        btn.textContent = '👁 隱藏月台攝影機';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 transition active:scale-95';
+      }
+    }
+
+    // 步驟 1：靜止校準 (v = 0.01c)
+    document.getElementById('btnStep1').addEventListener('click', () => {
+      audio.init();
+      state.beta = 0.01;
+      speedSlider.value = 0.01;
+      state.experimentMode = 'laser';
+      state.activeStep = 1;
+      updateStepButtonsUI();
+      resetSimulation(true);
+    });
+
+    // 步驟 2：加速至 0.866c (γ = 2)
+    document.getElementById('btnStep2').addEventListener('click', () => {
+      audio.init();
+      state.beta = 0.866;
+      speedSlider.value = 0.866;
+      state.experimentMode = 'laser';
+      state.activeStep = 2;
+      updateStepButtonsUI();
+      resetSimulation(true);
+    });
+
+    // 步驟 3：暗室雙色閃光（同時性相對與長度收縮）
+    document.getElementById('btnStep3').addEventListener('click', () => {
+      audio.init();
+      // 保留目前的速度（無論低速 0.01c 或高速 0.866c 皆可精準同步執行！）
+      state.experimentMode = 'snapshot';
+      state.activeStep = 3;
+      updateStepButtonsUI();
+      resetSimulation(true);
+    });
+
+    // 閃光快照獨立快捷按鈕
+    document.getElementById('btnFlashNow').addEventListener('click', () => {
+      audio.init();
+      state.experimentMode = 'snapshot';
+      state.activeStep = 3;
+      updateStepButtonsUI();
+      resetSimulation(true);
+    });
+
+    // 隱藏/顯示列車視角中的月台攝影機
+    document.getElementById('btnToggleCCTV').addEventListener('click', () => {
+      state.hidePlatformCCTVInTrain = !state.hidePlatformCCTVInTrain;
+      updateCCTVToggleUI();
+    });
+
+    // 重新發射
+    document.getElementById('btnReplay').addEventListener('click', () => {
+      audio.init();
+      resetSimulation(true);
+    });
+
+    // 暫停/繼續
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
+      audio.init();
+      const phys = getPhysics();
+      const bounds = getTimeBounds(phys);
+      if (!state.isPlaying && state.tSim >= bounds.endT) {
+        resetSimulation(true);
+        return;
+      }
+      state.isPlaying = !state.isPlaying;
+      updatePlayPauseUI();
+    });
+
+    // 逐格播放：上一格 / 下一格
+    function stepSingleFrame(direction) {
+      audio.init();
+      state.isPlaying = false;
+      updatePlayPauseUI();
+
+      const phys = getPhysics();
+      const bounds = getTimeBounds(phys);
+      const stepDelta = (bounds.endT - bounds.startT) / 36;
+
+      const prevT = state.tSim;
+      state.tSim = Math.max(bounds.startT, Math.min(bounds.endT, state.tSim + direction * stepDelta));
+
+      // 若是往前逐格，檢查是否跨過關鍵事件點並給予閃光與音效
+      if (direction > 0) {
+        evaluateEvents(prevT, state.tSim, phys);
+      } else {
+        // 往回退時重置已過事件的旗標，方便再次向前逐格觸發
+        if (state.experimentMode === 'laser') {
+          if (state.tSim < 0) {
+            state.triggered.trainFront = false;
+            state.triggered.platformFront = false;
+          }
+          if (state.tSim < phys.dtPlatform) state.triggered.platformRear = false;
+          if (state.tSim < phys.dtTrain) state.triggered.trainRear = false;
+        } else {
+          if (state.tSim < 0) {
+            state.triggered.trainFlash1Yellow = false;
+            state.triggered.platEvent1RearYellow = false;
+          }
+          if (state.tSim < phys.dtTrainFlashGap) state.triggered.trainFlash2Blue = false;
+          if (state.tSim < phys.dtPlatFlashStep) state.triggered.platEvent2Simultaneous = false;
+          if (state.tSim < 2 * phys.dtPlatFlashStep) state.triggered.platEvent3FrontBlue = false;
+        }
+      }
+
+      // 在逐格暫停狀態下，讓接近事件點的閃光維持清晰可見 (方便老師停在那一格講解！)
+      refreshStaticFrameFlashes(phys);
+      updateDashboardUI();
+    }
+
+    document.getElementById('btnStepBack').addEventListener('click', () => stepSingleFrame(-1));
+    document.getElementById('btnStepForward').addEventListener('click', () => stepSingleFrame(1));
+
+    // 音效開關
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      if (state.audioEnabled) audio.init();
+      updateAudioUI();
+    }
+    document.getElementById('btnAudioDesktop').addEventListener('click', toggleAudio);
+    document.getElementById('btnAudioMobile').addEventListener('click', toggleAudio);
+
+    // 速度滑桿調整
+    speedSlider.addEventListener('input', (e) => {
+      state.beta = parseFloat(e.target.value);
+      if (Math.abs(state.beta - 0.01) < 0.002 && state.experimentMode === 'laser') {
+        state.activeStep = 1;
+      } else if (Math.abs(state.beta - 0.866) < 0.004 && state.experimentMode === 'laser') {
+        state.activeStep = 2;
+      } else if (state.experimentMode === 'snapshot') {
+        state.activeStep = 3;
+      } else {
+        state.activeStep = 0;
+      }
+      updateStepButtonsUI();
+      resetSimulation(true);
+    });
+
+    // 視角模式切換
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.viewMode = btn.dataset.view;
+        document.querySelectorAll('.view-btn').forEach(b => {
+          if (b === btn) {
+            b.className = "view-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-white border border-slate-600 transition";
+          } else {
+            b.className = "view-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition";
+          }
+        });
+      });
+    });
+
+    // 6. 更新底部計算機面板與頂部數值
+    function updateDashboardUI() {
+      const phys = getPhysics();
+
+      document.getElementById('headerGamma').textContent = phys.gamma.toFixed(3);
+      document.getElementById('sliderBetaText').textContent = `${phys.beta.toFixed(3)}c`;
+      document.getElementById('sliderSpeedText').textContent = `${phys.v.toFixed(1)} m/μs`;
+
+      document.getElementById('calcTrainV').textContent = `${phys.v.toFixed(1)} m/μs`;
+      document.getElementById('calcPlatformV').textContent = `${phys.v.toFixed(1)} m/μs`;
+
+      const trainBadge = document.getElementById('trainStatusBadge');
+      const platformBadge = document.getElementById('platformStatusBadge');
+
+      if (state.experimentMode === 'laser') {
+        document.getElementById('calcTrainDtLabel').textContent = '車廂碼錶 Δt₀ (原時)';
+        document.getElementById('calcPlatformDtLabel').textContent = '月台碼錶 Δt (=Δt₀/γ)';
+
+        let trainElapsed = 0;
+        if (state.tSim < 0) {
+          trainElapsed = 0;
+          trainBadge.textContent = '雷射門接近中...';
+          trainBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+        } else if (state.tSim <= phys.dtTrain) {
+          trainElapsed = state.tSim;
+          trainBadge.textContent = '⏱ 碼錶計時中';
+          trainBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/50 animate-pulse';
+        } else {
+          trainElapsed = phys.dtTrain;
+          trainBadge.textContent = '✔ 測量完成 (原長)';
+          trainBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400';
+        }
+
+        const trainMeasuredL = phys.v * trainElapsed;
+        document.getElementById('calcTrainDt').textContent = `${trainElapsed.toFixed(3)} μs`;
+        document.getElementById('calcTrainL').textContent = `${trainMeasuredL.toFixed(1)} m`;
+
+        let platElapsed = 0;
+        if (state.tSim < 0) {
+          platElapsed = 0;
+          platformBadge.textContent = '列車接近雷射門...';
+          platformBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+        } else if (state.tSim <= phys.dtPlatform) {
+          platElapsed = state.tSim;
+          platformBadge.textContent = '⏱ 碼錶計時中';
+          platformBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/50 animate-pulse';
+        } else {
+          platElapsed = phys.dtPlatform;
+          platformBadge.textContent = `✔ 實測收縮 (L₀/${phys.gamma.toFixed(2)})`;
+          platformBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400';
+        }
+
+        const platMeasuredL = phys.v * platElapsed;
+        document.getElementById('calcPlatformDt').textContent = `${platElapsed.toFixed(3)} μs`;
+        document.getElementById('calcPlatformL').textContent = `${platMeasuredL.toFixed(1)} m`;
+
+      } else {
+        // --- 步驟 3：暗室雙色閃光模式 ---
+        document.getElementById('calcTrainDtLabel').textContent = '兩次同時閃光間隔 Δτ';
+        document.getElementById('calcPlatformDtLabel').textContent = '黃藍同時亮起時刻 t₂';
+
+        document.getElementById('calcTrainDt').textContent = `${phys.dtTrainFlashGap.toFixed(3)} μs`;
+        document.getElementById('calcTrainL').textContent = `${L0.toFixed(1)} m`;
+        trainBadge.textContent = '✨ 頭尾同時閃黃光 → 同時閃藍光 (亮兩次)';
+        trainBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/50';
+
+        document.getElementById('calcPlatformDt').textContent = `${phys.dtPlatFlashStep.toFixed(3)} μs`;
+        document.getElementById('calcPlatformL').textContent = `${phys.LPlatform.toFixed(1)} m`;
+        platformBadge.textContent = '📹 車頭黃＋車尾藍同時亮起 (亮一次)';
+        platformBadge.className = 'text-xs font-mono-tech px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/50';
+      }
+    }
+
+    // 7. 事件觸發與逐格閃光計算
+    function evaluateEvents(prevT, currT, phys) {
+      if (state.experimentMode === 'laser') {
+        if (prevT < 0 && currT >= 0) {
+          if (state.viewMode !== 'platform' && !state.triggered.trainFront) {
+            state.triggered.trainFront = true;
+            state.flashes.trainFront = 1.0;
+            audio.playTrainFront();
+          }
+          if (state.viewMode !== 'train' && !state.triggered.platformFront) {
+            state.triggered.platformFront = true;
+            state.flashes.platformFront = 1.0;
+            setTimeout(() => audio.playPlatformFront(), state.viewMode === 'dual' ? 35 : 0);
+          }
+        }
+        if (prevT < phys.dtPlatform && currT >= phys.dtPlatform) {
+          if (state.viewMode !== 'train' && !state.triggered.platformRear) {
+            state.triggered.platformRear = true;
+            state.flashes.platformRear = 1.0;
+            audio.playPlatformRear();
+          }
+        }
+        if (prevT < phys.dtTrain && currT >= phys.dtTrain) {
+          if (state.viewMode !== 'platform' && !state.triggered.trainRear) {
+            state.triggered.trainRear = true;
+            state.flashes.trainRear = 1.0;
+            audio.playTrainRear();
+          }
+        }
+      } else {
+        // --- 步驟 3：暗室雙色閃光事件 ---
+        // 1. t = 0: 列車系(頭尾同時黃光) & 月台系(車尾黃光先亮)
+        if (prevT < 0 && currT >= 0) {
+          if (!state.triggered.trainFlash1Yellow) {
+            state.triggered.trainFlash1Yellow = true;
+            state.flashes.trainYellowBoth = 1.0;
+            if (state.viewMode !== 'platform') audio.playYellowFlash();
+          }
+          if (!state.triggered.platEvent1RearYellow) {
+            state.triggered.platEvent1RearYellow = true;
+            state.flashes.platRearYellow = 1.0;
+            if (state.viewMode === 'platform') audio.playYellowFlash();
+          }
+        }
+
+        // 2. 列車系第二次同時閃光 (t = dtTrainFlashGap): 頭尾同時藍光！
+        if (prevT < phys.dtTrainFlashGap && currT >= phys.dtTrainFlashGap) {
+          if (!state.triggered.trainFlash2Blue) {
+            state.triggered.trainFlash2Blue = true;
+            state.flashes.trainBlueBoth = 1.0;
+            if (state.viewMode === 'train') audio.playBlueFlash();
+          }
+        }
+
+        // 3. 月台系核心事件 (t = dtPlatFlashStep): 車頭黃光 + 車尾藍光「同時亮起」！
+        if (prevT < phys.dtPlatFlashStep && currT >= phys.dtPlatFlashStep) {
+          if (!state.triggered.platEvent2Simultaneous) {
+            state.triggered.platEvent2Simultaneous = true;
+            state.flashes.platSimultaneous = 1.0;
+            if (state.viewMode !== 'train') audio.playSimultaneousCapture();
+          }
+        }
+
+        // 4. 月台系最後事件 (t = 2 * dtPlatFlashStep): 車頭藍光最後亮！
+        if (prevT < 2 * phys.dtPlatFlashStep && currT >= 2 * phys.dtPlatFlashStep) {
+          if (!state.triggered.platEvent3FrontBlue) {
+            state.triggered.platEvent3FrontBlue = true;
+            state.flashes.platFrontBlue = 1.0;
+            if (state.viewMode === 'platform') audio.playBlueFlash();
+          }
+        }
+      }
+    }
+
+    // 逐格手動播放時，依據目前 tSim 與事件點的距離計算柔和的持續光暈，方便老師停在該格講解
+    function refreshStaticFrameFlashes(phys) {
+      if (state.experimentMode !== 'snapshot') return;
+      const bounds = getTimeBounds(phys);
+      const windowHalf = bounds.span * 0.085;
+
+      const pulse = (tEvent) => {
+        const dist = Math.abs(state.tSim - tEvent);
+        return dist <= windowHalf ? Math.max(0.35, 1 - dist / windowHalf) : 0;
+      };
+
+      state.flashes.trainYellowBoth = pulse(0);
+      state.flashes.trainBlueBoth = pulse(phys.dtTrainFlashGap);
+      state.flashes.platRearYellow = pulse(0);
+      state.flashes.platSimultaneous = pulse(phys.dtPlatFlashStep);
+      state.flashes.platFrontBlue = pulse(2 * phys.dtPlatFlashStep);
+    }
+
+    function stepSimulation(dtRealSec) {
+      if (!state.isPlaying) return;
+
+      const phys = getPhysics();
+      const bounds = getTimeBounds(phys);
+
+      // 統一讓整段演示在約 3.8 秒內流暢完成，低速 (0.01c) 與高速完全同步不卡頓
+      const targetVisualDuration = 3.8;
+      const simSpeedScale = (bounds.endT - bounds.startT) / targetVisualDuration;
+
+      const prevT = state.tSim;
+      state.tSim += dtRealSec * simSpeedScale;
+
+      evaluateEvents(prevT, state.tSim, phys);
+
+      if (state.tSim >= bounds.endT) {
+        state.tSim = bounds.endT;
+        state.isPlaying = false;
+        updatePlayPauseUI();
+      }
+
+      // 衰減視覺閃光
+      Object.keys(state.flashes).forEach(k => {
+        if (state.flashes[k] > 0) {
+          state.flashes[k] = Math.max(0, state.flashes[k] - dtRealSec * 1.65);
+        }
+      });
+
+      updateDashboardUI();
+    }
+
+    // 8. Canvas 繪圖引擎
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(300, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function roundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    /**
+     * 繪製精密地面/空間公尺刻度尺 (刻度數字加上鮮明色彩！)
+     */
+    function drawRuler(originX, pxPerMeter, y, width, accentColor, numberColor, labelPrefix) {
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+
+      const minMeter = Math.floor((-originX) / pxPerMeter / 10) * 10 - 20;
+      const maxMeter = Math.ceil((width - originX) / pxPerMeter / 10) * 10 + 20;
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      for (let m = minMeter; m <= maxMeter; m += 10) {
+        const x = originX + m * pxPerMeter;
+        const isMajor = (m % 50 === 0);
+        const tickH = isMajor ? 14 : 7;
+
+        ctx.strokeStyle = isMajor ? accentColor : '#475569';
+        ctx.lineWidth = isMajor ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + tickH);
+        ctx.stroke();
+
+        if (isMajor) {
+          // 刻度數字著色：0m 亮白青色，其餘大刻度使用參考系主題亮色
+          ctx.fillStyle = m === 0 ? '#38bdf8' : numberColor;
+          ctx.font = m === 0 ? 'bold 11.5px "JetBrains Mono", monospace' : 'bold 10.5px "JetBrains Mono", monospace';
+          ctx.fillText(`${m}m`, x, y + 17);
+        }
+      }
+
+      ctx.fillStyle = numberColor;
+      ctx.globalAlpha = 0.85;
+      ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(labelPrefix, 14, y + 32);
+      ctx.globalAlpha = 1.0;
+    }
+
+    /**
+     * 繪製車廂一頭一尾的「綠色窄版相機」與閃光燈光暈
+     * flashColor: null | 'yellow' | 'blue'
+     */
+    function drawTrainGreenCamera(x, y, label, flashColor = null, flashIntensity = 0) {
+      ctx.save();
+
+      // 若有閃光，繪製強烈光暈與擴散光圈
+      if (flashColor && flashIntensity > 0.02) {
+        const rgb = flashColor === 'yellow' ? '250, 204, 21' : '56, 189, 248';
+        const coreHex = flashColor === 'yellow' ? '#fef08a' : '#e0f2fe';
+
+        const radius = 26 + flashIntensity * 42;
+        const glow = ctx.createRadialGradient(x, y, 2, x, y, radius);
+        glow.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, flashIntensity * 1.1)})`);
+        glow.addColorStop(0.35, `rgba(${rgb}, ${flashIntensity * 0.85})`);
+        glow.addColorStop(1, `rgba(${rgb}, 0)`);
+
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 閃光中心亮核
+        ctx.fillStyle = coreHex;
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + flashIntensity * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 窄版綠色相機機身 (w=16, h=12)
+      const camW = 16;
+      const camH = 12;
+      roundRect(ctx, x - camW / 2, y - camH / 2, camW, camH, 3);
+      ctx.fillStyle = '#065f46';
+      ctx.fill();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 相機鏡頭小圓點
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = flashColor === 'yellow' ? '#facc15' : (flashColor === 'blue' ? '#38bdf8' : '#a7f3d0');
+      ctx.fill();
+
+      // 小字標籤
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 9px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y - 10);
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製月台「監控攝影機 (CCTV，無快門閃光)」
+     */
+    function drawPlatformCCTV(x, y, label, isCapturing = false) {
+      ctx.save();
+
+      // 支架
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 16);
+      ctx.lineTo(x, y - 4);
+      ctx.stroke();
+
+      // 監控攝影機半球/槍型外殼 (無閃光燈)
+      roundRect(ctx, x - 13, y - 6, 26, 14, 4);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = isCapturing ? '#fbbf24' : '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 鏡頭與錄影紅點
+      ctx.beginPath();
+      ctx.arc(x, y + 1, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x + 8, y - 2, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = isCapturing ? '#ef4444' : '#dc2626';
+      ctx.fill();
+
+      // 監控視野虛線光錐 (僅在捕捉瞬間顯示微弱琥珀色偵測線，無閃光)
+      if (isCapturing) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, y + 8);
+        ctx.lineTo(x, y + 86);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = isCapturing ? '#fde047' : '#cbd5e1';
+      ctx.font = 'bold 9.5px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y - 20);
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製高精密未來感子彈列車 (支援暗室半透明與全彩閃爍切換 + 頭尾綠色相機)
+     * illumination: 0.0 (暗室灰暗半透明) ~ 1.0 (全彩亮起)
+     * rearFlash: { color: 'yellow'|'blue'|null, intensity: 0~1 }
+     * frontFlash: { color: 'yellow'|'blue'|null, intensity: 0~1 }
+     */
+    function drawTrain(
+      rearX,
+      frontX,
+      trackY,
+      clockTime,
+      clockRunning,
+      themeColor,
+      isContracted = false,
+      illumination = 1.0,
+      rearFlash = { color: null, intensity: 0 },
+      frontFlash = { color: null, intensity: 0 }
+    ) {
+      const lengthPx = Math.max(24, frontX - rearX);
+      const trainH = 44;
+      const topY = trackY - trainH - 4;
+
+      ctx.save();
+
+      // 暗室模式：沒有同時亮燈時，列車呈現灰暗半透明 (alpha 0.34)
+      const bodyAlpha = 0.32 + 0.68 * illumination;
+      ctx.globalAlpha = bodyAlpha;
+
+      // 車輪與轉向架
+      ctx.fillStyle = illumination > 0.4 ? '#475569' : '#334155';
+      const wheelPositions = [0.12, 0.25, 0.75, 0.88];
+      wheelPositions.forEach(ratio => {
+        const wx = rearX + lengthPx * ratio;
+        ctx.beginPath();
+        ctx.arc(wx, trackY - 4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 車身主體漸層 (暗灰 vs 全彩)
+      const bodyGrad = ctx.createLinearGradient(0, topY, 0, topY + trainH);
+      if (illumination > 0.35) {
+        bodyGrad.addColorStop(0, '#1e293b');
+        bodyGrad.addColorStop(0.5, '#0f172a');
+        bodyGrad.addColorStop(1, '#1e293b');
+      } else {
+        bodyGrad.addColorStop(0, '#1f242d');
+        bodyGrad.addColorStop(1, '#141820');
+      }
+
+      const noseLen = Math.min(28, lengthPx * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(rearX, topY + 6);
+      ctx.quadraticCurveTo(rearX, topY, rearX + 6, topY);
+      ctx.lineTo(frontX - noseLen, topY);
+      ctx.quadraticCurveTo(frontX - noseLen * 0.25, topY, frontX, topY + trainH * 0.68);
+      ctx.quadraticCurveTo(frontX, topY + trainH, frontX - 8, topY + trainH);
+      ctx.lineTo(rearX + 4, topY + trainH);
+      ctx.quadraticCurveTo(rearX, topY + trainH, rearX, topY + trainH - 4);
+      ctx.closePath();
+
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // 若全彩亮起，加上強烈外發光
+      if (illumination > 0.4) {
+        ctx.shadowColor = themeColor;
+        ctx.shadowBlur = 16 * illumination;
+      }
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = illumination > 0.35 ? themeColor : '#64748b';
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 車身螢光腰線
+      ctx.strokeStyle = illumination > 0.35 ? themeColor : '#475569';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(rearX + 2, topY + trainH - 9);
+      ctx.lineTo(frontX - 4, topY + trainH - 9);
+      ctx.stroke();
+
+      // 車窗
+      const winAreaStart = rearX + 12;
+      const winAreaEnd = frontX - noseLen - 8;
+      if (winAreaEnd > winAreaStart + 14) {
+        const winCount = Math.max(2, Math.floor((winAreaEnd - winAreaStart) / 26));
+        const step = (winAreaEnd - winAreaStart) / winCount;
+        ctx.fillStyle = illumination > 0.35 ? 'rgba(56, 189, 248, 0.28)' : 'rgba(100, 116, 139, 0.14)';
+        ctx.strokeStyle = illumination > 0.35 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(100, 116, 139, 0.25)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < winCount; i++) {
+          const wx = winAreaStart + i * step + 3;
+          const ww = Math.max(6, step - 7);
+          roundRect(ctx, wx, topY + 8, ww, 13, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // --- 車廂內部碼錶 (On-board Proper Clock τ) ---
+      const centerX = (rearX + frontX) / 2;
+      const clockW = 90;
+      const clockH = 24;
+      const clockX = centerX - clockW / 2;
+      const clockY = topY + (trainH - clockH) / 2 - 2;
+
+      roundRect(ctx, clockX, clockY, clockW, clockH, 6);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = clockRunning ? '#34d399' : '#475569';
+      ctx.stroke();
+
+      const dialX = clockX + 13;
+      const dialY = clockY + clockH / 2;
+      const dialR = 8;
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      const angle = -Math.PI / 2 + (clockTime / 0.5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(dialX, dialY);
+      ctx.lineTo(dialX + Math.cos(angle) * (dialR - 2), dialY + Math.sin(angle) * (dialR - 2));
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${clockTime.toFixed(2)}μs`, clockX + 24, dialY + 0.5);
+
+      ctx.restore();
+
+      // --- 永遠保持清晰不透明的層級：端點標線與「車廂一頭一尾綠色相機」 ---
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(rearX, topY - 12);
+      ctx.lineTo(rearX, trackY + 6);
+      ctx.moveTo(frontX, topY - 12);
+      ctx.lineTo(frontX, trackY + 6);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 安裝在車廂車尾與車頭的綠色窄版相機
+      drawTrainGreenCamera(rearX, topY - 4, '車尾相機', rearFlash.color, rearFlash.intensity);
+      drawTrainGreenCamera(frontX, topY - 4, '車頭相機', frontFlash.color, frontFlash.intensity);
+      ctx.restore();
+    }
+
+    /**
+     * 繪製紅色雷射測距門
+     */
+    function drawLaserGate(x, topBoundY, trackY, label, flashIntensity = 0) {
+      ctx.save();
+
+      // 雷射光暈
+      const glowW = 14 + flashIntensity * 22;
+      const grad = ctx.createLinearGradient(x - glowW, 0, x + glowW, 0);
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      grad.addColorStop(0.5, `rgba(239, 68, 68, ${0.32 + flashIntensity * 0.45})`);
+      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - glowW, topBoundY + 12, glowW * 2, trackY - topBoundY - 12);
+
+      // 雷射核心細線
+      ctx.strokeStyle = flashIntensity > 0.2 ? '#ffffff' : '#ff2a55';
+      ctx.lineWidth = 2.5 + flashIntensity * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, topBoundY + 12);
+      ctx.lineTo(x, trackY);
+      ctx.stroke();
+
+      // 頂部雷射發射器機箱
+      roundRect(ctx, x - 34, topBoundY + 2, 68, 18, 5);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, topBoundY + 11);
+
+      // 底部地面感測器
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(x, trackY, 4.5 + flashIntensity * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製儀表板數位碼錶盒 (月台碼錶或列車組主碼錶)
+     */
+    function drawDigitalStopwatchBox(x, y, title, timeVal, isRunning, accentColor) {
+      ctx.save();
+      const w = 136;
+      const h = 44;
+      roundRect(ctx, x, y, w, h, 8);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isRunning ? accentColor : '#334155';
+      ctx.stroke();
+
+      // 類比小錶盤
+      const dialX = x + 20;
+      const dialY = y + h / 2;
+      const dialR = 12;
+      ctx.beginPath();
+      ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const angle = -Math.PI / 2 + (timeVal / 0.5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(dialX, dialY);
+      ctx.lineTo(dialX + Math.cos(angle) * (dialR - 2.5), dialY + Math.sin(angle) * (dialR - 2.5));
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // 標題與讀數
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 9.5px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(title, x + 38, y + 6);
+
+      ctx.fillStyle = accentColor;
+      ctx.font = 'bold 14px "JetBrains Mono", monospace';
+      ctx.fillText(`${timeVal.toFixed(3)} μs`, x + 38, y + 20);
+
+      ctx.restore();
+    }
+
+    /**
+     * 繪製兩點之間的雙向距離測量標尺 (L = ... m)
+     */
+    function drawDimensionBracket(x1, x2, y, labelText, color) {
+      if (Math.abs(x2 - x1) < 8) return;
+      ctx.save();
+      const leftX = Math.min(x1, x2);
+      const rightX = Math.max(x1, x2);
+      const midX = (leftX + rightX) / 2;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+
+      // 水平主線
+      ctx.beginPath();
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
+
+      // 左右端點箭頭/端線
+      ctx.beginPath();
+      ctx.moveTo(leftX, y - 6);
+      ctx.lineTo(leftX, y + 6);
+      ctx.moveTo(rightX, y - 6);
+      ctx.lineTo(rightX, y + 6);
+      ctx.stroke();
+
+      // 文字底框
+      ctx.font = 'bold 11px "JetBrains Mono", "Noto Sans TC", sans-serif';
+      const textW = ctx.measureText(labelText).width + 14;
+      roundRect(ctx, midX - textW / 2, y - 10, textW, 20, 5);
+      ctx.fillStyle = '#090e1a';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, midX, y);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 視角 A：上半部「列車組視角」(列車靜止 300m)
+    // =========================================================================
+    function renderTrainFrame(regionY, regionH, width, phys) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, regionY, width, regionH);
+      ctx.clip();
+
+      // 暗室深黑微綠背景
+      ctx.fillStyle = state.experimentMode === 'snapshot'
+        ? 'rgba(2, 6, 15, 0.85)'
+        : 'rgba(16, 185, 129, 0.03)';
+      ctx.fillRect(0, regionY, width, regionH);
+
+      const pxPerMeter = Math.min(width * 0.42 / L0, 1.55);
+      const trackY = regionY + regionH * 0.72;
+
+      const trainRearX = width * 0.26;
+      const trainFrontX = trainRearX + L0 * pxPerMeter;
+
+      // 視角標題徽章
+      roundRect(ctx, 14, regionY + 10, 270, 26, 6);
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.75)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('▲ 列車組視角：列車靜止 (L₀ = 300m)', 24, regionY + 23);
+
+      // 繪製列車自身座標尺 (刻度數字為翠綠色 #34d399)
+      drawRuler(trainRearX, pxPerMeter, trackY, width, '#10b981', '#34d399', '列車車廂座標尺 (靜止原長 300m)');
+
+      let trainClock = 0;
+      let trainRunning = false;
+      if (state.experimentMode === 'laser') {
+        if (state.tSim >= 0 && state.tSim <= phys.dtTrain) {
+          trainClock = state.tSim;
+          trainRunning = true;
+        } else if (state.tSim > phys.dtTrain) {
+          trainClock = phys.dtTrain;
+        }
+      } else {
+        trainClock = Math.max(0, state.tSim);
+        trainRunning = state.isPlaying && state.tSim >= 0;
+      }
+
+      drawDigitalStopwatchBox(
+        width - 152,
+        regionY + 10,
+        '列車組碼錶 τ',
+        trainClock,
+        trainRunning,
+        '#34d399'
+      );
+
+      if (state.experimentMode === 'laser') {
+        // 步驟 1 & 2：全彩列車 + 雷射門向左掃過
+        drawTrain(trainRearX, trainFrontX, trackY, trainClock, trainRunning, '#10b981', false, 1.0);
+
+        const laserMeterPos = L0 - phys.v * state.tSim;
+        const laserX = trainRearX + laserMeterPos * pxPerMeter;
+        const flashVal = Math.max(state.flashes.trainFront, state.flashes.trainRear);
+
+        drawLaserGate(laserX, regionY + 38, trackY, '雷射門 ← v', flashVal);
+
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 11px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`← v = ${phys.beta.toFixed(3)}c`, laserX, regionY + 28);
+
+        if (state.tSim >= 0) {
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(trainFrontX, trackY, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (state.tSim >= phys.dtTrain) {
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(trainRearX, trackY, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawDimensionBracket(
+            trainRearX,
+            trainFrontX,
+            trackY + 46,
+            `測得長度 L₀ = v × Δt₀ = ${L0.toFixed(1)} m`,
+            '#34d399'
+          );
+        }
+      } else {
+        // --- 步驟 3：暗室雙色閃光模式 (列車組頭尾同時閃兩次燈：先黃後藍！) ---
+        const yFlash = state.flashes.trainYellowBoth;
+        const bFlash = state.flashes.trainBlueBoth;
+        const activeFlashColor = yFlash >= bFlash ? (yFlash > 0.02 ? 'yellow' : null) : 'blue';
+        const activeFlashIntensity = Math.max(yFlash, bFlash);
+
+        // 只有在兩端同時閃燈時，列車才變為全彩 (blink 兩次！)，平時暗灰半透明
+        drawTrain(
+          trainRearX,
+          trainFrontX,
+          trackY,
+          trainClock,
+          trainRunning,
+          yFlash >= bFlash ? '#facc15' : '#38bdf8',
+          false,
+          activeFlashIntensity,
+          { color: activeFlashColor, intensity: activeFlashIntensity },
+          { color: activeFlashColor, intensity: activeFlashIntensity }
+        );
+
+        // 若未隱藏月台攝影機，顯示月台兩台監控攝影機向左滑過
+        if (!state.hidePlatformCCTVInTrain) {
+          const platformShiftMeters = -phys.v * state.tSim;
+          const cctvRearX = trainFrontX - phys.LPlatform * pxPerMeter + platformShiftMeters * pxPerMeter;
+          const cctvFrontX = trainFrontX + platformShiftMeters * pxPerMeter;
+
+          drawPlatformCCTV(cctvRearX, regionY + 48, '月台攝影機B', false);
+          drawPlatformCCTV(cctvFrontX, regionY + 48, '月台攝影機A', false);
+        }
+
+        // 狀態提示文字
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 11.5px "Noto Sans TC", sans-serif';
+        if (yFlash > 0.15) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('✨ 第 1 次同時閃光：車頭與車尾【同時亮黃光】！', (trainRearX + trainFrontX) / 2, regionY + 24);
+        } else if (bFlash > 0.15) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('✨ 第 2 次同時閃光：車頭與車尾【同時亮藍光】！', (trainRearX + trainFrontX) / 2, regionY + 24);
+        }
+
+        if (state.tSim >= 0) {
+          drawDimensionBracket(
+            trainRearX,
+            trainFrontX,
+            trackY + 46,
+            `頭尾兩次皆同時閃光，列車全長始終為 L₀ = ${L0.toFixed(1)} m`,
+            '#34d399'
+          );
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 視角 B：下半部「月台組視角」(地面參考系，高速列車向右衝過)
+    // =========================================================================
+    function renderPlatformFrame(regionY, regionH, width, phys) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, regionY, width, regionH);
+      ctx.clip();
+
+      ctx.fillStyle = state.experimentMode === 'snapshot'
+        ? 'rgba(2, 6, 15, 0.85)'
+        : 'rgba(245, 158, 11, 0.03)';
+      ctx.fillRect(0, regionY, width, regionH);
+
+      const pxPerMeter = Math.min(width * 0.42 / L0, 1.55);
+      const trackY = regionY + regionH * 0.72;
+      const gateX = width * 0.40;
+
+      // 視角標題徽章
+      roundRect(ctx, 14, regionY + 10, 290, 26, 6);
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.75)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fcd34d';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('▼ 月台組視角：地面參考系，列車向右衝過', 24, regionY + 23);
+
+      // 繪製地面月台公尺尺 (刻度數字為琥珀金色 #fbbf24)
+      drawRuler(gateX, pxPerMeter, trackY, width, '#f59e0b', '#fbbf24', '月台地面精密公尺尺 (每大格 50m)');
+
+      let platClock = 0;
+      let platRunning = false;
+      if (state.experimentMode === 'laser') {
+        if (state.tSim >= 0 && state.tSim <= phys.dtPlatform) {
+          platClock = state.tSim;
+          platRunning = true;
+        } else if (state.tSim > phys.dtPlatform) {
+          platClock = phys.dtPlatform;
+        }
+      } else {
+        platClock = Math.max(0, state.tSim);
+        platRunning = state.isPlaying && state.tSim >= 0 && state.tSim <= 2 * phys.dtPlatFlashStep;
+      }
+
+      const onBoardClock = Math.max(0, state.tSim) / phys.gamma;
+
+      drawDigitalStopwatchBox(
+        width - 152,
+        regionY + 10,
+        '月台組碼錶 t',
+        platClock,
+        platRunning,
+        '#fbbf24'
+      );
+
+      if (state.experimentMode === 'laser') {
+        // --- 步驟 1 & 2：雷射門測長 ---
+        const frontMeters = phys.v * state.tSim;
+        const rearMeters = frontMeters - phys.LPlatform;
+        const trainFrontX = gateX + frontMeters * pxPerMeter;
+        const trainRearX = gateX + rearMeters * pxPerMeter;
+
+        drawTrain(
+          trainRearX,
+          trainFrontX,
+          trackY,
+          onBoardClock,
+          state.isPlaying && state.tSim >= 0,
+          '#f59e0b',
+          phys.gamma > 1.05,
+          1.0
+        );
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 11px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`v = ${phys.beta.toFixed(3)}c →`, trainFrontX + 12, trackY - 26);
+
+        const flashVal = Math.max(state.flashes.platformFront, state.flashes.platformRear);
+        drawLaserGate(gateX, regionY + 38, trackY, '固定雷射門', flashVal);
+
+        if (state.tSim >= 0) {
+          const trackedFrontX = Math.min(trainFrontX, gateX + phys.LPlatform * pxPerMeter);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(gateX, trackY);
+          ctx.lineTo(trackedFrontX, trackY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(trackedFrontX, trackY, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        if (state.tSim >= phys.dtPlatform) {
+          const endDotX = gateX + phys.LPlatform * pxPerMeter;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(gateX, trackY, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          drawDimensionBracket(
+            gateX,
+            endDotX,
+            trackY + 46,
+            `實測長度 L = v × Δt = ${phys.LPlatform.toFixed(1)} m`,
+            '#fbbf24'
+          );
+        }
+      } else {
+        // --- 步驟 3：暗室雙色閃光 (車尾黃光先亮 -> 車頭黃光+車尾藍光同時亮 -> 車頭藍光最後亮) ---
+        // 物理座標設定：
+        // t = 0 時，車尾位於 x = 0m (gateX)，發出【黃光】
+        // t = t₂ = dtPlatFlashStep 時：
+        //     車尾前進到 x_rear = v * t₂ = γ * v² * L₀ / c²
+        //     車頭前進到 x_front = x_rear + L₀/γ = γ * L₀
+        //     此時車頭發出【黃光】、車尾發出【藍光】，兩者「同時亮起」！
+        // t = t₃ = 2 * t₂ 時，車頭前進到 x = γ * L₀ * (1 + v²/c²)，發出【藍光】
+        const rearMeters = phys.v * state.tSim;
+        const frontMeters = rearMeters + phys.LPlatform;
+        const trainRearX = gateX + rearMeters * pxPerMeter;
+        const trainFrontX = gateX + frontMeters * pxPerMeter;
+
+        // 決定前後相機各自的閃光顏色與強度
+        let rearFlash = { color: null, intensity: 0 };
+        let frontFlash = { color: null, intensity: 0 };
+
+        if (state.flashes.platRearYellow > 0.02) {
+          rearFlash = { color: 'yellow', intensity: state.flashes.platRearYellow };
+        }
+        if (state.flashes.platFrontBlue > 0.02) {
+          frontFlash = { color: 'blue', intensity: state.flashes.platFrontBlue };
+        }
+        // 核心瞬間：車頭黃光 + 車尾藍光「同時亮」！
+        const simGlow = state.flashes.platSimultaneous;
+        if (simGlow > 0.02) {
+          rearFlash = { color: 'blue', intensity: simGlow };
+          frontFlash = { color: 'yellow', intensity: simGlow };
+        }
+
+        // 只有「車頭黃光 + 車尾藍光同時亮」的瞬間，整列火車才變全彩 (blink 1次！)
+        drawTrain(
+          trainRearX,
+          trainFrontX,
+          trackY,
+          onBoardClock,
+          state.isPlaying && state.tSim >= 0,
+          '#fbbf24',
+          phys.gamma > 1.05,
+          simGlow,
+          rearFlash,
+          frontFlash
+        );
+
+        // 月台兩台監控攝影機 (架設在同時亮起的兩個地面位置：x_rear(t₂) 與 x_front(t₂))
+        const capRearMeters = phys.v * phys.dtPlatFlashStep;
+        const capFrontMeters = capRearMeters + phys.LPlatform;
+        const cctvRearX = gateX + capRearMeters * pxPerMeter;
+        const cctvFrontX = gateX + capFrontMeters * pxPerMeter;
+
+        drawPlatformCCTV(cctvRearX, regionY + 48, `月台攝影機B (${capRearMeters.toFixed(0)}m)`, simGlow > 0.15);
+        drawPlatformCCTV(cctvFrontX, regionY + 48, `月台攝影機A (${capFrontMeters.toFixed(0)}m)`, simGlow > 0.15);
+
+        // 階段狀態提示文字
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 11.5px "Noto Sans TC", sans-serif';
+        if (state.flashes.platRearYellow > 0.15) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('① 車尾【黃光】先亮（單端微光，火車仍處暗灰）', trainRearX, regionY + 24);
+        } else if (simGlow > 0.15) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText('② 車頭【黃光】與車尾【藍光】同時亮起！火車全彩現形，攝影機拍下收縮長度！', (cctvRearX + cctvFrontX) / 2, regionY + 24);
+        } else if (state.flashes.platFrontBlue > 0.15) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('③ 車頭【藍光】最後亮（單端微光）', trainFrontX, regionY + 24);
+        }
+
+        // 一旦到達或過了同時亮起時刻 t₂，在地面標尺留下藍光點與黃光點及實測距離
+        if (state.tSim >= phys.dtPlatFlashStep) {
+          // 車尾藍光落點
+          ctx.save();
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(cctvRearX, trackY, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // 車頭黃光落點
+          ctx.shadowColor = '#facc15';
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(cctvFrontX, trackY, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          drawDimensionBracket(
+            cctvRearX,
+            cctvFrontX,
+            trackY + 46,
+            `同時亮起兩光點距離 = ${phys.LPlatform.toFixed(1)} m (比靜止 300m 短！)`,
+            '#fbbf24'
+          );
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // 9. 主渲染迴圈
+    function mainLoop(timestamp) {
+      if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+      const dtRealSec = Math.min(0.05, (timestamp - state.lastTimestamp) / 1000);
+      state.lastTimestamp = timestamp;
+
+      stepSimulation(dtRealSec);
+
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.width / dpr;
+      const height = canvas.height / dpr;
+      const phys = getPhysics();
+
+      ctx.clearRect(0, 0, width, height);
+
+      if (state.viewMode === 'dual') {
+        const halfH = height / 2;
+        renderTrainFrame(0, halfH, width, phys);
+        renderPlatformFrame(halfH, halfH, width, phys);
+
+        // 中央高對比分隔線
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, halfH);
+        ctx.lineTo(width, halfH);
+        ctx.stroke();
+      } else if (state.viewMode === 'train') {
+        renderTrainFrame(0, height, width, phys);
+      } else {
+        renderPlatformFrame(0, height, width, phys);
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    // 10. 啟動初始化
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      updateStepButtonsUI();
+      updateAudioUI();
+      updateCCTVToggleUI();
+      resetSimulation(true);
+      requestAnimationFrame(mainLoop);
+    });
+  </script>
+</body>
+</html>

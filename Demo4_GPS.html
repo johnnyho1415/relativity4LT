@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS 衛星相對論時間誤差與定位偏移模擬器</title>
+  <style>
+    /* ==========================================================================
+       1. 全局設計變數與深色雷達儀表板基底樣式 (Dark Radar / Aerospace HUD)
+       ========================================================================== */
+    :root {
+      --bg-base: #060b14;
+      --bg-panel: #0c1524;
+      --bg-panel-elevated: #111e33;
+      --border-subtle: rgba(56, 189, 248, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.42);
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      /* 主題強調色：青綠雷達色與警示紅 */
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-emerald-glow: rgba(16, 185, 129, 0.35);
+      --accent-red: #ff3b5c;
+      --accent-red-glow: rgba(255, 59, 92, 0.35);
+      --accent-amber: #f59e0b;
+      --accent-indigo: #818cf8;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(34, 211, 238, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.05) 0%, transparent 45%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       2. 頂部標題與系統狀態列
+       ========================================================================== */
+    header {
+      background: rgba(12, 21, 36, 0.9);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .radar-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-cyan);
+      display: grid;
+      place-items: center;
+      position: relative;
+      background: rgba(34, 211, 238, 0.08);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+      flex-shrink: 0;
+    }
+
+    .radar-badge::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 10px var(--accent-emerald);
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(0.9); opacity: 0.8; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #f8fafc;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .header-status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel-elevated);
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       3. 主容器與雙視窗佈局
+       ========================================================================== */
+    .main-container {
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    /* 警示橫幅 (當誤差超過情境閾值時啟動) */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(90deg, rgba(255, 59, 92, 0.22), rgba(153, 27, 27, 0.35));
+      border: 1px solid var(--accent-red);
+      box-shadow: 0 0 22px var(--accent-red-glow);
+      animation: alertPulse 1.6s infinite alternate;
+    }
+
+    .alert-banner.active {
+      display: flex;
+    }
+
+    @keyframes alertPulse {
+      from { border-color: rgba(255, 59, 92, 0.65); box-shadow: 0 0 12px rgba(255, 59, 92, 0.2); }
+      to { border-color: #ff6b81; box-shadow: 0 0 26px rgba(255, 59, 92, 0.48); }
+    }
+
+    .alert-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .alert-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--accent-red);
+      color: #fff;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .alert-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #ffe4e6;
+    }
+
+    .alert-desc {
+      font-size: 0.84rem;
+      color: #fecdd3;
+    }
+
+    .alert-fix-btn {
+      background: #fff;
+      color: #be123c;
+      border: none;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .alert-fix-btn:hover {
+      background: #ffe4e6;
+      transform: translateY(-1px);
+    }
+
+    /* 互動控制儀表列 */
+    .control-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 1fr;
+      gap: 18px;
+      align-items: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(17, 30, 51, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.12);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      height: 100%;
+      justify-content: space-between;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    /* 時間滑桿樣式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #060b14;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .time-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(34, 211, 238, 0.1);
+      color: var(--accent-cyan);
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: rgba(34, 211, 238, 0.22);
+    }
+
+    .btn.playing {
+      background: var(--accent-emerald);
+      color: #04130d;
+      border-color: var(--accent-emerald);
+      box-shadow: 0 0 14px var(--accent-emerald-glow);
+    }
+
+    .preset-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 4px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent-cyan);
+      color: #fff;
+    }
+
+    /* 醒目相對論修正 Toggle 開關 */
+    .relativity-toggle-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toggle-btn-large {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--accent-red);
+      background: rgba(255, 59, 92, 0.14);
+      color: #fecdd3;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 16px rgba(255, 59, 92, 0.18);
+    }
+
+    .toggle-btn-large.corrected {
+      border-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.16);
+      color: #d1fae5;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.25);
+    }
+
+    .toggle-status-text {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+    }
+
+    .toggle-status-text strong {
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+    }
+
+    .toggle-status-text span {
+      font-size: 0.73rem;
+      opacity: 0.85;
+    }
+
+    .switch-track {
+      width: 48px;
+      height: 26px;
+      border-radius: 999px;
+      background: rgba(255, 59, 92, 0.45);
+      padding: 3px;
+      display: flex;
+      align-items: center;
+      transition: background 0.25s;
+      flex-shrink: 0;
+    }
+
+    .toggle-btn-large.corrected .switch-track {
+      background: var(--accent-emerald);
+    }
+
+    .switch-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      transform: translateX(0);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .toggle-btn-large.corrected .switch-thumb {
+      transform: translateX(22px);
+    }
+
+    /* 情境模式選擇器 */
+    .scenario-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scenario-btn {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: #0b1322;
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .scenario-btn:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .scenario-btn.active {
+      background: rgba(34, 211, 238, 0.14);
+      border-color: var(--accent-cyan);
+      color: #fff;
+      box-shadow: inset 0 0 12px rgba(34, 211, 238, 0.15);
+    }
+
+    .scenario-btn strong {
+      font-size: 0.84rem;
+    }
+
+    .scenario-btn span {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .scenario-btn.active span {
+      color: #a5f3fc;
+    }
+
+    /* ==========================================================================
+       4. 雙視窗主視覺區 (左：軌道與原子鐘 / 右：城市導航地圖)
+       ========================================================================== */
+    .viewport-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .panel-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(17, 30, 51, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      background: #050a12;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 原子鐘雙錶面與相對論數據區 */
+    .clocks-section {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .clock-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .clock-box {
+      background: #070e1a;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .clock-box.satellite-drift {
+      border-color: rgba(255, 59, 92, 0.45);
+      background: linear-gradient(180deg, rgba(255, 59, 92, 0.08), #070e1a);
+    }
+
+    .clock-box.satellite-synced {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), #070e1a);
+    }
+
+    .clock-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .clock-digits {
+      font-family: var(--font-mono);
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--accent-emerald);
+    }
+
+    .clock-box.satellite-drift .clock-digits {
+      color: #ff6b81;
+    }
+
+    .clock-sub {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* 物理拆解數據條 */
+    .physics-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-chip {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-chip .m-title {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .metric-chip .m-val {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .metric-chip .m-desc {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* 地圖右側底部遙測數據列 */
+    .map-telemetry {
+      padding: 14px 16px 16px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .telemetry-card {
+      background: #070e1a;
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .telemetry-card span.t-label {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .telemetry-card strong.t-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .telemetry-card small.t-note {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+
+    /* 地圖浮動圖例與縮放控制 */
+    .map-overlay-legend {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(6, 11, 20, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.76rem;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+    }
+
+    .dot-green {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+      flex-shrink: 0;
+    }
+
+    .dot-red {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-red);
+      box-shadow: 0 0 8px var(--accent-red);
+      flex-shrink: 0;
+    }
+
+    .map-zoom-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .zoom-pill {
+      background: rgba(6, 11, 20, 0.88);
+      border: 1px solid var(--border-strong);
+      color: var(--accent-cyan);
+      font-size: 0.74rem;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    .zoom-pill:hover {
+      background: rgba(34, 211, 238, 0.2);
+    }
+
+    /* 底部物理原理解說區 */
+    .formula-footer {
+      background: rgba(12, 21, 36, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .formula-code {
+      font-family: var(--font-mono);
+      background: #060b14;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      color: #a5f3fc;
+    }
+
+    /* ==========================================================================
+       5. 響應式斷點 (平板與手機適配)
+       ========================================================================== */
+    @media (max-width: 1080px) {
+      .control-panel {
+        grid-template-columns: 1fr;
+      }
+      .viewport-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      header {
+        padding: 12px 14px;
+      }
+      .main-container {
+        padding: 12px 12px 24px;
+      }
+      .canvas-wrapper {
+        height: 300px;
+      }
+      .clock-grid,
+      .physics-breakdown,
+      .map-telemetry {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部航太雷達標題列 -->
+  <header>
+    <div class="brand">
+      <div class="radar-badge" aria-hidden="true"></div>
+      <div>
+        <h1>GPS 衛星相對論時間誤差與定位偏移模擬器</h1>
+        <p>愛因斯坦狹義與廣義相對論效應對全球衛星定位系統之即時影響分析</p>
+      </div>
+    </div>
+    <div class="header-status-group">
+      <div class="status-pill">軌道高度: <strong>20,200 km</strong></div>
+      <div class="status-pill">衛星速度: <strong>3.9 km/s</strong></div>
+      <div class="status-pill">光速 c ≈ <strong>0.3 km/μs</strong></div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- 情境容許誤差警報橫幅 -->
+    <div id="alertBanner" class="alert-banner" role="alert">
+      <div class="alert-left">
+        <div class="alert-icon">!</div>
+        <div>
+          <div id="alertTitle" class="alert-title">警告：定位偏移已超過情境安全容許值！</div>
+          <div id="alertDesc" class="alert-desc">未修正相對論時間誤差導致定位嚴重飄移。</div>
+        </div>
+      </div>
+      <button id="quickFixBtn" class="alert-fix-btn" type="button">立即開啟相對論修正</button>
+    </div>
+
+    <!-- 互動控制儀表板 -->
+    <section class="control-panel" aria-label="模擬控制面板">
+      <!-- 控制組 1：時間推進滑桿與播放 -->
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-label">⏱ 經過時間模擬 (0 ～ 48 小時)</span>
+          <span id="elapsedTimeDisplay" class="time-readout">00.00 小時</span>
+        </div>
+        <input
+          id="timeSlider"
+          type="range"
+          min="0"
+          max="48"
+          step="0.01"
+          value="0"
+          aria-label="經過時間滑桿"
+        />
+        <div class="time-actions">
+          <button id="playPauseBtn" class="btn" type="button">
+            <span id="playIcon">▶</span>
+            <span id="playText">自動快轉播放 (1秒 = 1小時)</span>
+          </button>
+          <div class="preset-pills" aria-label="快速跳轉時間點">
+            <button class="preset-btn" data-hours="0" type="button">0h</button>
+            <button class="preset-btn" data-hours="0.1" type="button">6分</button>
+            <button class="preset-btn" data-hours="0.25" type="button">15分</button>
+            <button class="preset-btn" data-hours="1" type="button">1h</button>
+            <button class="preset-btn" data-hours="12" type="button">12h</button>
+            <button class="preset-btn" data-hours="24" type="button">24h</button>
+            <button class="preset-btn" data-hours="48" type="button">48h</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 控制組 2：相對論修正開關 -->
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-label">🛰️ 衛星原子鐘相對論頻率補償</span>
+        </div>
+        <div class="relativity-toggle-wrapper">
+          <button
+            id="relativityToggleBtn"
+            class="toggle-btn-large"
+            type="button"
+            aria-pressed="false"
+          >
+            <div class="toggle-status-text">
+              <strong id="toggleMainLabel">關閉相對論修正 (未補償)</strong>
+              <span id="toggleSubLabel">原子鐘每日快 +38.0 μs，誤差持續累積</span>
+            </div>
+            <div class="switch-track">
+              <div class="switch-thumb"></div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 控制組 3：應用情境模式選擇 -->
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-label">🎯 導航應用情境與誤差容許閾值</span>
+        </div>
+        <div class="scenario-tabs" role="tablist">
+          <button
+            id="scenarioDelivery"
+            class="scenario-btn active"
+            data-scenario="delivery"
+            type="button"
+          >
+            <strong>🛵 外送導航模式</strong>
+            <span>容許誤差 ≤ 100 公尺</span>
+          </button>
+          <button
+            id="scenarioAviation"
+            class="scenario-btn"
+            data-scenario="aviation"
+            type="button"
+          >
+            <strong>✈️ 航空降落模式</strong>
+            <span>容許誤差 ≤ 30 公尺</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 雙視窗主視覺區 -->
+    <section class="viewport-grid">
+      <!-- 左側視窗：軌道物理與原子鐘視圖 -->
+      <article class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>🌍 衛星軌道與原子鐘時間膨脹視圖</span>
+          </div>
+          <span class="panel-tag">ORBITAL TELEMETRY</span>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="orbitCanvas"></canvas>
+        </div>
+
+        <div class="clocks-section">
+          <!-- 雙電子時鐘對比 -->
+          <div class="clock-grid">
+            <div class="clock-box">
+              <div class="clock-label">
+                <span>地面參考時間 (UTC 基準)</span>
+                <span style="color: var(--accent-emerald);">● 基準鐘</span>
+              </div>
+              <div id="groundClockDisplay" class="clock-digits">00:00:00.000 000</div>
+              <div class="clock-sub">地表重力場 · 相對靜止參考系</div>
+            </div>
+
+            <div id="satelliteClockBox" class="clock-box satellite-drift">
+              <div class="clock-label">
+                <span id="satClockTitle">未修正衛星原子鐘</span>
+                <span id="satClockBadge" style="color: #ff6b81;">▲ 時間偏移</span>
+              </div>
+              <div id="satClockDisplay" class="clock-digits">00:00:00.000 000</div>
+              <div id="satClockDiffSub" class="clock-sub">差距：+0.000 μs</div>
+            </div>
+          </div>
+
+          <!-- 狹義 / 廣義 / 淨誤差物理拆解 -->
+          <div class="physics-breakdown">
+            <div class="metric-chip">
+              <span class="m-title">狹義相對論 (速度 3.9 km/s)</span>
+              <span id="srAccumDisplay" class="m-val" style="color: #38bdf8;">-0.000 μs</span>
+              <span class="m-desc">運動變慢：-7.0 μs / 天</span>
+            </div>
+            <div class="metric-chip">
+              <span class="m-title">廣義相對論 (高空弱重力)</span>
+              <span id="grAccumDisplay" class="m-val" style="color: #fbbf24;">+0.000 μs</span>
+              <span class="m-desc">重力變快：+45.0 μs / 天</span>
+            </div>
+            <div class="metric-chip">
+              <span class="m-title">淨累積時間誤差 (Δt)</span>
+              <span id="netAccumDisplay" class="m-val" style="color: var(--accent-red);">+0.000 μs</span>
+              <span class="m-desc">淨效應：+38.0 μs / 天</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 右側視窗：城市導航地圖與定位偏移 -->
+      <article class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="mapPanelTitle">🗺️ 城市街區導航與 GPS 定位飄移視圖</span>
+          </div>
+          <span id="mapModeTag" class="panel-tag">外送導航 · 警戒線 100 m</span>
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="mapCanvas"></canvas>
+
+          <!-- 地圖圖例 -->
+          <div class="map-overlay-legend">
+            <div class="legend-item">
+              <span class="dot-green"></span>
+              <span>真實位置 / 已修正 GPS 定位</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot-red"></span>
+              <span>未修正 GPS 計算位置 (誤差半徑)</span>
+            </div>
+          </div>
+
+          <!-- 視角縮放切換 -->
+          <div class="map-zoom-controls">
+            <button id="zoomModeBtn" class="zoom-pill" type="button">視角：自動追蹤縮放</button>
+          </div>
+        </div>
+
+        <!-- 定位誤差遙測數據 -->
+        <div class="map-telemetry">
+          <div class="telemetry-card">
+            <span class="t-label">當前定位偏移距離 (Δd = c · Δt)</span>
+            <strong id="distanceErrorDisplay" class="t-value" style="color: var(--accent-red);">0.0 公尺</strong>
+            <small id="distanceSubNote" class="t-note">每 1 μs 誤差 = 300 公尺偏移</small>
+          </div>
+          <div class="telemetry-card">
+            <span class="t-label">情境安全容許上限</span>
+            <strong id="thresholdDisplay" class="t-value">100 公尺</strong>
+            <small id="thresholdNote" class="t-note">外送導航：超過即送錯建築棟別</small>
+          </div>
+          <div class="telemetry-card">
+            <span class="t-label">系統導航狀態判定</span>
+            <strong id="navStatusDisplay" class="t-value" style="color: var(--accent-emerald);">精準鎖定</strong>
+            <small id="navStatusNote" class="t-note">誤差處於安全範圍內</small>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 底部核心公式與物理說明 -->
+    <footer class="formula-footer">
+      <div>
+        <strong>物理換算核心：</strong>
+        GPS 衛星訊號以光速傳播（<span class="formula-code">c ≈ 300,000 km/s = 0.3 km/μs</span>），
+        每日淨時間快 <span class="formula-code">+38 μs/天</span>（約 <span class="formula-code">+1.583 μs/小時</span>），
+        若未預先調慢衛星原子鐘頻率，24 小時後將累積 <span class="formula-code">38 × 0.3 = 11.4 公里</span> 的致命定位偏差。
+      </div>
+      <div>
+        工程解方：出廠前將衛星振盪器頻率從 10.23 MHz 微調降至 <strong>10.22999999543 MHz</strong>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * GPS 衛星相對論時間誤差與定位偏移互動模擬器 - 核心物理與視覺引擎
+     * ============================================================================
+     */
+    (() => {
+      "use strict";
+
+      // --------------------------------------------------------------------------
+      // 1. 核心物理常數定義
+      // --------------------------------------------------------------------------
+      const PHYSICS = {
+        SR_US_PER_DAY: -7.0,          // 狹義相對論效應：每天慢 7 微秒 (-7 μs/天)
+        GR_US_PER_DAY: 45.0,          // 廣義相對論效應：每天快 45 微秒 (+45 μs/天)
+        NET_US_PER_DAY: 38.0,         // 淨時間誤差：每天快 38 微秒 (+38 μs/天)
+        HOURS_PER_DAY: 24.0,
+        SPEED_OF_LIGHT_KM_PER_US: 0.3, // 光速 300,000 km/s = 0.3 km/μs = 300 m/μs
+        MAX_HOURS: 48.0,
+        DRIFT_ANGLE_RAD: -0.58        // 預設飄移方向角（東北偏東，朝向河道與外圍街區，視覺戲劇性最佳）
+      };
+
+      // 導航情境配置
+      const SCENARIOS = {
+        delivery: {
+          id: "delivery",
+          name: "外送導航模式",
+          thresholdMeters: 100,
+          thresholdLabel: "100 公尺",
+          tagText: "外送導航 · 警戒線 100 m",
+          noteText: "外送導航：超過 100m 即送錯棟別",
+          warnTitle: "外送導航偏移警報：餐點已送錯棟別 / 偏離收件地址！",
+          warnDesc: (distText) =>
+            `未修正相對論誤差已造成 ${distText} 定位偏移（超過 100 公尺容許值），導航將外送員引導至錯誤街區甚至河道區域。`,
+          targetLabel: "目標送達點 (科技大樓 B 棟)",
+          originLabel: "起始餐廳 (星光廚房)"
+        },
+        aviation: {
+          id: "aviation",
+          name: "航空降落模式",
+          thresholdMeters: 30,
+          thresholdLabel: "30 公尺",
+          tagText: "航空降落 · 警戒線 30 m",
+          noteText: "精密進場：超過 30m 即偏離跑道",
+          warnTitle: "航空進場危險警報：飛機已偏離機場跑道中心線！",
+          warnDesc: (distText) =>
+            `未修正相對論誤差已造成 ${distText} 定位偏移（超過 30 公尺跑道安全容許值），盲降系統將引導航機偏離跑道！`,
+          targetLabel: "跑道接地區 (RWY 05L 中心線)",
+          originLabel: "進場導航台 (ILS 信標)"
+        }
+      };
+
+      // --------------------------------------------------------------------------
+      // 2. 應用程式狀態管理
+      // --------------------------------------------------------------------------
+      const state = {
+        elapsedHours: 0,              // 經過時間 (0 ~ 48 小時)
+        isPlaying: false,             // 是否自動播放 (1 秒 = 1 小時)
+        correctionEnabled: false,     // 相對論修正開關 (true = 開啟修正, false = 關閉修正)
+        visualCorrectionBlend: 0,     // 動畫平滑過渡值 (0 = 無修正飄移, 1 = 完全修正對齊)
+        scenario: "delivery",         // 當前情境 ('delivery' | 'aviation')
+        zoomMode: "auto",             // 地圖縮放模式 ('auto' | 'street' | 'city')
+        orbitAngle: 0.4,              // 衛星軌道動畫角度
+        pulsePhase: 0,                // 雷達波紋動畫相位
+        lastFrameTime: performance.now()
+      };
+
+      // --------------------------------------------------------------------------
+      // 3. DOM 元素快取
+      // --------------------------------------------------------------------------
+      const dom = {
+        timeSlider: document.getElementById("timeSlider"),
+        elapsedTimeDisplay: document.getElementById("elapsedTimeDisplay"),
+        playPauseBtn: document.getElementById("playPauseBtn"),
+        playIcon: document.getElementById("playIcon"),
+        playText: document.getElementById("playText"),
+        presetBtns: document.querySelectorAll(".preset-btn"),
+        relativityToggleBtn: document.getElementById("relativityToggleBtn"),
+        toggleMainLabel: document.getElementById("toggleMainLabel"),
+        toggleSubLabel: document.getElementById("toggleSubLabel"),
+        scenarioDelivery: document.getElementById("scenarioDelivery"),
+        scenarioAviation: document.getElementById("scenarioAviation"),
+        alertBanner: document.getElementById("alertBanner"),
+        alertTitle: document.getElementById("alertTitle"),
+        alertDesc: document.getElementById("alertDesc"),
+        quickFixBtn: document.getElementById("quickFixBtn"),
+        groundClockDisplay: document.getElementById("groundClockDisplay"),
+        satClockBox: document.getElementById("satelliteClockBox"),
+        satClockTitle: document.getElementById("satClockTitle"),
+        satClockBadge: document.getElementById("satClockBadge"),
+        satClockDisplay: document.getElementById("satClockDisplay"),
+        satClockDiffSub: document.getElementById("satClockDiffSub"),
+        srAccumDisplay: document.getElementById("srAccumDisplay"),
+        grAccumDisplay: document.getElementById("grAccumDisplay"),
+        netAccumDisplay: document.getElementById("netAccumDisplay"),
+        mapPanelTitle: document.getElementById("mapPanelTitle"),
+        mapModeTag: document.getElementById("mapModeTag"),
+        zoomModeBtn: document.getElementById("zoomModeBtn"),
+        distanceErrorDisplay: document.getElementById("distanceErrorDisplay"),
+        distanceSubNote: document.getElementById("distanceSubNote"),
+        thresholdDisplay: document.getElementById("thresholdDisplay"),
+        thresholdNote: document.getElementById("thresholdNote"),
+        navStatusDisplay: document.getElementById("navStatusDisplay"),
+        navStatusNote: document.getElementById("navStatusNote"),
+        orbitCanvas: document.getElementById("orbitCanvas"),
+        mapCanvas: document.getElementById("mapCanvas")
+      };
+
+      const orbitCtx = dom.orbitCanvas.getContext("2d");
+      const mapCtx = dom.mapCanvas.getContext("2d");
+
+      // --------------------------------------------------------------------------
+      // 4. 物理計算引擎
+      // --------------------------------------------------------------------------
+      function calculateRelativityMetrics(hours, blendFactor) {
+        const days = hours / PHYSICS.HOURS_PER_DAY;
+
+        // 理論未修正累積值
+        const srMicrosec = PHYSICS.SR_US_PER_DAY * days;       // -7 μs/天
+        const grMicrosec = PHYSICS.GR_US_PER_DAY * days;       // +45 μs/天
+        const rawNetMicrosec = PHYSICS.NET_US_PER_DAY * days;  // +38 μs/天
+
+        // 經過相對論頻率補償後的實際有效時間誤差 (blendFactor = 1 時歸零)
+        const effectiveNetMicrosec = rawNetMicrosec * (1 - blendFactor);
+
+        // 定位誤差換算：1 μs = 0.3 km = 300 m
+        const errorKm = effectiveNetMicrosec * PHYSICS.SPEED_OF_LIGHT_KM_PER_US;
+        const errorMeters = errorKm * 1000;
+
+        return {
+          srMicrosec,
+          grMicrosec,
+          rawNetMicrosec,
+          effectiveNetMicrosec,
+          errorKm,
+          errorMeters
+        };
+      }
+
+      // 格式化時間為 HH:MM:SS.mmm uuu (含毫秒與微秒顯示)
+      function formatAtomicClock(totalSeconds, extraMicrosec) {
+        const totalMicrosec = Math.max(0, totalSeconds * 1_000_000 + extraMicrosec);
+        const wholeSeconds = Math.floor(totalMicrosec / 1_000_000);
+        const subSecondMicros = Math.floor(totalMicrosec % 1_000_000);
+
+        const hrs = Math.floor(wholeSeconds / 3600);
+        const mins = Math.floor((wholeSeconds % 3600) / 60);
+        const secs = wholeSeconds % 60;
+
+        const millis = Math.floor(subSecondMicros / 1000);
+        const micros = subSecondMicros % 1000;
+
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const pad3 = (n) => String(n).padStart(3, "0");
+
+        return `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}.${pad3(millis)} ${pad3(micros)}`;
+      }
+
+      // 格式化距離（自動切換公尺或公里，保持高精度與可讀性）
+      function formatDistance(meters) {
+        if (meters < 1000) {
+          return `${meters.toFixed(1)} 公尺`;
+        }
+        return `${(meters / 1000).toFixed(2)} 公里 (${Math.round(meters).toLocaleString()} m)`;
+      }
+
+      // --------------------------------------------------------------------------
+      // 5. UI 數據與警報狀態更新
+      // --------------------------------------------------------------------------
+      function updateUI(metrics) {
+        const scenarioCfg = SCENARIOS[state.scenario];
+
+        // 時間顯示
+        dom.elapsedTimeDisplay.textContent = `${state.elapsedHours.toFixed(2)} 小時`;
+        dom.timeSlider.value = state.elapsedHours;
+
+        // 雙原子鐘跳動
+        const baseSeconds = state.elapsedHours * 3600;
+        dom.groundClockDisplay.textContent = formatAtomicClock(baseSeconds, 0);
+        dom.satClockDisplay.textContent = formatAtomicClock(baseSeconds, metrics.effectiveNetMicrosec);
+
+        // 衛星鐘框樣式與差距文字
+        if (state.correctionEnabled) {
+          dom.satClockBox.className = "clock-box satellite-synced";
+          dom.satClockTitle.textContent = "已修正衛星原子鐘 (頻率已補償)";
+          dom.satClockBadge.textContent = "✓ 同步鎖定";
+          dom.satClockBadge.style.color = "var(--accent-emerald)";
+          dom.satClockDiffSub.textContent = `已抵銷 +${metrics.rawNetMicrosec.toFixed(2)} μs 相對論頻偏 · 淨差距：0.000 μs`;
+        } else {
+          dom.satClockBox.className = "clock-box satellite-drift";
+          dom.satClockTitle.textContent = "未修正衛星原子鐘 (原始頻率)";
+          dom.satClockBadge.textContent = "▲ 時間超前";
+          dom.satClockBadge.style.color = "#ff6b81";
+          dom.satClockDiffSub.textContent = `比地面參考時間快：+${metrics.effectiveNetMicrosec.toFixed(3)} μs`;
+        }
+
+        // 相對論三項拆解數據
+        dom.srAccumDisplay.textContent = `${metrics.srMicrosec.toFixed(2)} μs`;
+        dom.grAccumDisplay.textContent = `+${metrics.grMicrosec.toFixed(2)} μs`;
+        dom.netAccumDisplay.textContent = `${metrics.effectiveNetMicrosec >= 0 ? "+" : ""}${metrics.effectiveNetMicrosec.toFixed(2)} μs`;
+        dom.netAccumDisplay.style.color = state.correctionEnabled ? "var(--accent-emerald)" : "var(--accent-red)";
+
+        // 地圖遙測卡片
+        const distFormatted = formatDistance(metrics.errorMeters);
+        dom.distanceErrorDisplay.textContent = distFormatted;
+        dom.distanceErrorDisplay.style.color =
+          metrics.errorMeters > scenarioCfg.thresholdMeters ? "var(--accent-red)" : "var(--accent-emerald)";
+
+        dom.thresholdDisplay.textContent = scenarioCfg.thresholdLabel;
+        dom.thresholdNote.textContent = scenarioCfg.noteText;
+        dom.mapModeTag.textContent = scenarioCfg.tagText;
+
+        // 判斷是否超過情境容許閾值
+        const isDanger = !state.correctionEnabled && metrics.errorMeters > scenarioCfg.thresholdMeters;
+
+        if (isDanger) {
+          dom.alertBanner.classList.add("active");
+          dom.alertTitle.textContent = scenarioCfg.warnTitle;
+          dom.alertDesc.textContent = scenarioCfg.warnDesc(distFormatted);
+
+          dom.navStatusDisplay.textContent = "偏移超標！";
+          dom.navStatusDisplay.style.color = "var(--accent-red)";
+          dom.navStatusNote.textContent = `超出容許值 ${(metrics.errorMeters - scenarioCfg.thresholdMeters).toFixed(0)} 公尺`;
+        } else {
+          dom.alertBanner.classList.remove("active");
+
+          if (state.correctionEnabled) {
+            dom.navStatusDisplay.textContent = "相對論已校正";
+            dom.navStatusDisplay.style.color = "var(--accent-emerald)";
+            dom.navStatusNote.textContent = "衛星與地面時鐘完全同步";
+          } else {
+            dom.navStatusDisplay.textContent = "尚在容許內";
+            dom.navStatusDisplay.style.color = "var(--accent-cyan)";
+            dom.navStatusNote.textContent = `距離警報閾值尚餘 ${(scenarioCfg.thresholdMeters - metrics.errorMeters).toFixed(1)} m`;
+          }
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 6. Canvas 1 繪製：軌道與衛星訊號視圖
+      // --------------------------------------------------------------------------
+      function drawOrbitView(metrics) {
+        const rect = dom.orbitCanvas.parentElement.getBoundingClientRect();
+        if (rect.width <= 2 || rect.height <= 2) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        if (dom.orbitCanvas.width !== Math.floor(rect.width * dpr) || dom.orbitCanvas.height !== Math.floor(rect.height * dpr)) {
+          dom.orbitCanvas.width = Math.floor(rect.width * dpr);
+          dom.orbitCanvas.height = Math.floor(rect.height * dpr);
+        }
+
+        const w = rect.width;
+        const h = rect.height;
+        orbitCtx.save();
+        orbitCtx.scale(dpr, dpr);
+
+        // 深空背景
+        orbitCtx.fillStyle = "#050a12";
+        orbitCtx.fillRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.53;
+        const minDim = Math.max(10, Math.min(w, h));
+        const earthRadius = Math.max(4, minDim * 0.19);
+        const orbitRadius = Math.max(10, minDim * 0.38);
+
+        // 繪製背景雷達同心圓與經緯網格
+        orbitCtx.strokeStyle = "rgba(34, 211, 238, 0.08)";
+        orbitCtx.lineWidth = 1;
+        for (let r = earthRadius * 0.7; r <= minDim * 0.55; r += 36) {
+          orbitCtx.beginPath();
+          orbitCtx.arc(cx, cy, Math.max(1, r), 0, Math.PI * 2);
+          orbitCtx.stroke();
+        }
+
+        // 十字準星
+        orbitCtx.beginPath();
+        orbitCtx.moveTo(cx - minDim * 0.48, cy);
+        orbitCtx.lineTo(cx + minDim * 0.48, cy);
+        orbitCtx.moveTo(cx, cy - minDim * 0.45);
+        orbitCtx.lineTo(cx, cy + minDim * 0.45);
+        orbitCtx.stroke();
+
+        // 繪製弱重力場光暈 (廣義相對論視覺提示)
+        const gravGrad = orbitCtx.createRadialGradient(cx, cy, earthRadius, cx, cy, orbitRadius * 1.15);
+        gravGrad.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        gravGrad.addColorStop(0.55, "rgba(56, 189, 248, 0.05)");
+        gravGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        orbitCtx.fillStyle = gravGrad;
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, Math.max(1, orbitRadius * 1.15), 0, Math.PI * 2);
+        orbitCtx.fill();
+
+        // 繪製 GPS 中地球軌道 (MEO 虛線圓)
+        orbitCtx.save();
+        orbitCtx.setLineDash([6, 6]);
+        orbitCtx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+        orbitCtx.lineWidth = 1.5;
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, orbitRadius, 0, Math.PI * 2);
+        orbitCtx.stroke();
+        orbitCtx.restore();
+
+        // 繪製地球本體
+        const earthGrad = orbitCtx.createRadialGradient(
+          cx - earthRadius * 0.3,
+          cy - earthRadius * 0.3,
+          earthRadius * 0.1,
+          cx,
+          cy,
+          earthRadius
+        );
+        earthGrad.addColorStop(0, "#1d4ed8");
+        earthGrad.addColorStop(0.65, "#0f294a");
+        earthGrad.addColorStop(1, "#061326");
+
+        orbitCtx.fillStyle = earthGrad;
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, earthRadius, 0, Math.PI * 2);
+        orbitCtx.fill();
+
+        // 地球大氣層邊緣發光
+        orbitCtx.strokeStyle = "#38bdf8";
+        orbitCtx.lineWidth = 2;
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, earthRadius, 0, Math.PI * 2);
+        orbitCtx.stroke();
+
+        // 地球內部經緯線與大陸剪影意象
+        orbitCtx.save();
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, Math.max(1, earthRadius - 1), 0, Math.PI * 2);
+        orbitCtx.clip();
+
+        orbitCtx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+        orbitCtx.lineWidth = 1;
+        orbitCtx.beginPath();
+        orbitCtx.ellipse(cx, cy, earthRadius * 0.48, earthRadius, 0, 0, Math.PI * 2);
+        orbitCtx.stroke();
+        orbitCtx.beginPath();
+        orbitCtx.moveTo(cx - earthRadius, cy);
+        orbitCtx.lineTo(cx + earthRadius, cy);
+        orbitCtx.stroke();
+
+        // 簡易大陸塊
+        orbitCtx.fillStyle = "rgba(16, 185, 129, 0.35)";
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx - earthRadius * 0.25, cy - earthRadius * 0.15, earthRadius * 0.35, 0, Math.PI * 2);
+        orbitCtx.arc(cx + earthRadius * 0.35, cy + earthRadius * 0.2, earthRadius * 0.28, 0, Math.PI * 2);
+        orbitCtx.fill();
+        orbitCtx.restore();
+
+        // 地面接收站位置 (地球表面頂部偏右)
+        const stationAngle = -Math.PI * 0.35;
+        const sx = cx + Math.cos(stationAngle) * earthRadius;
+        const sy = cy + Math.sin(stationAngle) * earthRadius;
+
+        orbitCtx.fillStyle = "#10b981";
+        orbitCtx.beginPath();
+        orbitCtx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+        orbitCtx.fill();
+
+        // 計算 GPS 衛星位置
+        const satX = cx + Math.cos(state.orbitAngle) * orbitRadius;
+        const satY = cy + Math.sin(state.orbitAngle) * orbitRadius;
+
+        // 繪製衛星與地面接收站之間的無線電測距波束
+        const beamColor = state.correctionEnabled ? "rgba(16, 185, 129, 0.55)" : "rgba(255, 59, 92, 0.65)";
+        orbitCtx.save();
+        orbitCtx.setLineDash([4, 4]);
+        orbitCtx.strokeStyle = beamColor;
+        orbitCtx.lineWidth = 1.6;
+        orbitCtx.beginPath();
+        orbitCtx.moveTo(satX, satY);
+        orbitCtx.lineTo(sx, sy);
+        orbitCtx.stroke();
+        orbitCtx.restore();
+
+        // 從衛星發出的脈衝同心波
+        const waveRadius = Math.max(0.1, (state.pulsePhase % 1) * 55);
+        orbitCtx.strokeStyle = state.correctionEnabled
+          ? `rgba(16, 185, 129, ${1 - (state.pulsePhase % 1)})`
+          : `rgba(255, 59, 92, ${1 - (state.pulsePhase % 1)})`;
+        orbitCtx.lineWidth = 1.5;
+        orbitCtx.beginPath();
+        orbitCtx.arc(satX, satY, waveRadius, 0, Math.PI * 2);
+        orbitCtx.stroke();
+
+        // 繪製衛星圖示 (太陽能板 + 核心艙)
+        orbitCtx.save();
+        orbitCtx.translate(satX, satY);
+        orbitCtx.rotate(state.orbitAngle + Math.PI / 2);
+
+        // 太陽能翼板
+        orbitCtx.fillStyle = "#0284c7";
+        orbitCtx.strokeStyle = "#7dd3fc";
+        orbitCtx.lineWidth = 1;
+        orbitCtx.fillRect(-24, -4, 16, 8);
+        orbitCtx.strokeRect(-24, -4, 16, 8);
+        orbitCtx.fillRect(8, -4, 16, 8);
+        orbitCtx.strokeRect(8, -4, 16, 8);
+
+        // 衛星主體
+        orbitCtx.fillStyle = "#f8fafc";
+        orbitCtx.fillRect(-6, -6, 12, 12);
+        orbitCtx.fillStyle = state.correctionEnabled ? "#10b981" : "#ff3b5c";
+        orbitCtx.beginPath();
+        orbitCtx.arc(0, 0, 3, 0, Math.PI * 2);
+        orbitCtx.fill();
+        orbitCtx.restore();
+
+        // 畫布內標註文字
+        orbitCtx.font = '600 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        orbitCtx.fillStyle = "#94a3b8";
+        orbitCtx.textAlign = "center";
+        orbitCtx.fillText("地球 (強重力場 · 基準參考系)", cx, cy + earthRadius + 18);
+
+        orbitCtx.fillStyle = "#22d3ee";
+        orbitCtx.textAlign = "left";
+        orbitCtx.fillText("GPS 衛星 (高度 20,200 km · 弱重力場)", 14, 24);
+        orbitCtx.fillStyle = "#94a3b8";
+        orbitCtx.font = '11px "SFMono-Regular", Consolas, monospace';
+        orbitCtx.fillText("軌道切線速率 v ≈ 3.9 km/s", 14, 42);
+
+        // 右上角即時狀態徽章
+        orbitCtx.textAlign = "right";
+        orbitCtx.font = '700 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        orbitCtx.fillStyle = state.correctionEnabled ? "#10b981" : "#ff6b81";
+        orbitCtx.fillText(
+          state.correctionEnabled ? "● 相對論頻率補償：已啟動" : "▲ 相對論時間誤差：持續累積中",
+          w - 14,
+          24
+        );
+
+        orbitCtx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // 7. Canvas 2 繪製：風格化城市導航地圖與定位飄移視圖
+      // --------------------------------------------------------------------------
+      function drawMapView(metrics) {
+        const rect = dom.mapCanvas.parentElement.getBoundingClientRect();
+        if (rect.width <= 2 || rect.height <= 2) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        if (dom.mapCanvas.width !== Math.floor(rect.width * dpr) || dom.mapCanvas.height !== Math.floor(rect.height * dpr)) {
+          dom.mapCanvas.width = Math.floor(rect.width * dpr);
+          dom.mapCanvas.height = Math.floor(rect.height * dpr);
+        }
+
+        const w = rect.width;
+        const h = rect.height;
+        mapCtx.save();
+        mapCtx.scale(dpr, dpr);
+
+        // 地圖深色底層
+        mapCtx.fillStyle = "#070d17";
+        mapCtx.fillRect(0, 0, w, h);
+
+        const scenarioCfg = SCENARIOS[state.scenario];
+        const errorMeters = metrics.errorMeters;
+
+        // 動態計算比例尺 (pixels per meter)
+        // 目標讓綠色真實點位於畫面偏左下 (34%, 64%)，讓東北方的飄移路徑擁有最大視覺空間
+        const targetScreenX = w * 0.34;
+        const targetScreenY = h * 0.65;
+        const maxAvailablePx = Math.max(40, Math.min(w * 0.56, h * 0.54));
+
+        let pxPerMeter;
+        if (state.zoomMode === "street") {
+          pxPerMeter = 1.4; // 固定街區微距 (100m = 140px)
+        } else if (state.zoomMode === "city") {
+          pxPerMeter = 0.015; // 固定大都會全景 (10km = 150px)
+        } else {
+          // 自動智慧追蹤縮放：確保從 10 公尺到 23 公里都能清晰顯示誤差圓與目標點
+          const desiredSpanMeters = Math.max(160, errorMeters * 1.38);
+          pxPerMeter = maxAvailablePx / desiredSpanMeters;
+        }
+
+        // 世界座標轉螢幕座標輔助函式 (以目標送達點為世界原點 (0, 0)，單位：公尺)
+        const toScreen = (wx, wy) => ({
+          x: targetScreenX + wx * pxPerMeter,
+          y: targetScreenY - wy * pxPerMeter // 世界座標 Y 軸向上為正
+        });
+
+        // 1. 繪製城市街區網格 (根據當前比例尺自適應網格間距)
+        let gridStepMeters = 50;
+        if (pxPerMeter < 0.03) gridStepMeters = 2000;
+        else if (pxPerMeter < 0.12) gridStepMeters = 500;
+        else if (pxPerMeter < 0.5) gridStepMeters = 100;
+
+        const minWorldX = -targetScreenX / pxPerMeter;
+        const maxWorldX = (w - targetScreenX) / pxPerMeter;
+        const minWorldY = -(h - targetScreenY) / pxPerMeter;
+        const maxWorldY = targetScreenY / pxPerMeter;
+
+        const startGX = Math.floor(minWorldX / gridStepMeters) * gridStepMeters;
+        const startGY = Math.floor(minWorldY / gridStepMeters) * gridStepMeters;
+
+        // 次要街道與主幹道
+        for (let gx = startGX; gx <= maxWorldX; gx += gridStepMeters) {
+          const sx = toScreen(gx, 0).x;
+          const isMajor = Math.round(gx / gridStepMeters) % 4 === 0;
+          mapCtx.strokeStyle = isMajor ? "rgba(56, 189, 248, 0.22)" : "rgba(30, 41, 59, 0.65)";
+          mapCtx.lineWidth = isMajor ? 2.2 : 1;
+          mapCtx.beginPath();
+          mapCtx.moveTo(sx, 0);
+          mapCtx.lineTo(sx, h);
+          mapCtx.stroke();
+        }
+
+        for (let gy = startGY; gy <= maxWorldY; gy += gridStepMeters) {
+          const sy = toScreen(0, gy).y;
+          const isMajor = Math.round(gy / gridStepMeters) % 4 === 0;
+          mapCtx.strokeStyle = isMajor ? "rgba(56, 189, 248, 0.22)" : "rgba(30, 41, 59, 0.65)";
+          mapCtx.lineWidth = isMajor ? 2.2 : 1;
+          mapCtx.beginPath();
+          mapCtx.moveTo(0, sy);
+          mapCtx.lineTo(w, sy);
+          mapCtx.stroke();
+        }
+
+        // 2. 繪製城市地理特徵：蜿蜒河流 / 海岸線 (位於目標點東北側約 600m ~ 8000m 處)
+        mapCtx.save();
+        mapCtx.beginPath();
+        const riverStart = toScreen(-1500, 3800);
+        const riverCtrl1 = toScreen(2200, 1900);
+        const riverCtrl2 = toScreen(4800, 4200);
+        const riverEnd = toScreen(18000, 1200);
+        mapCtx.moveTo(riverStart.x, riverStart.y);
+        mapCtx.bezierCurveTo(riverCtrl1.x, riverCtrl1.y, riverCtrl2.x, riverCtrl2.y, riverEnd.x, riverEnd.y);
+        mapCtx.lineWidth = Math.max(14, 420 * pxPerMeter);
+        mapCtx.strokeStyle = "rgba(14, 116, 144, 0.28)";
+        mapCtx.lineCap = "round";
+        mapCtx.stroke();
+
+        mapCtx.lineWidth = Math.max(4, 180 * pxPerMeter);
+        mapCtx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+        mapCtx.stroke();
+        mapCtx.restore();
+
+        // 3. 繪製建築街區與機場跑道 / 外送地標
+        if (state.scenario === "aviation") {
+          // 航空模式：繪製機場跑道 (RWY 05L，長 3000m，寬 45m，沿著跑道方向延伸)
+          mapCtx.save();
+          mapCtx.translate(targetScreenX, targetScreenY);
+          mapCtx.rotate(-0.42);
+          const rwyLen = Math.max(60, 2600 * pxPerMeter);
+          const rwyWid = Math.max(10, 45 * pxPerMeter);
+          mapCtx.fillStyle = "#1e293b";
+          mapCtx.strokeStyle = "#64748b";
+          mapCtx.lineWidth = 1.5;
+          mapCtx.fillRect(-rwyLen * 0.2, -rwyWid * 0.5, rwyLen, rwyWid);
+          mapCtx.strokeRect(-rwyLen * 0.2, -rwyWid * 0.5, rwyLen, rwyWid);
+
+          // 跑道中心虛線
+          mapCtx.setLineDash([8, 8]);
+          mapCtx.strokeStyle = "#e2e8f0";
+          mapCtx.beginPath();
+          mapCtx.moveTo(-rwyLen * 0.18, 0);
+          mapCtx.lineTo(rwyLen * 0.78, 0);
+          mapCtx.stroke();
+          mapCtx.restore();
+        } else {
+          // 外送模式：繪製「起始餐廳」與「目標建築大樓」
+          const restPos = toScreen(-120, -85);
+          if (restPos.x > -40 && restPos.x < w + 40 && restPos.y > -40 && restPos.y < h + 40) {
+            mapCtx.fillStyle = "rgba(245, 158, 11, 0.18)";
+            mapCtx.strokeStyle = "#f59e0b";
+            mapCtx.lineWidth = 1.5;
+            mapCtx.beginPath();
+            mapCtx.arc(restPos.x, restPos.y, 7, 0, Math.PI * 2);
+            mapCtx.fill();
+            mapCtx.stroke();
+
+            // 繪製外送規劃路線 (餐廳 -> 目標送達點)
+            mapCtx.save();
+            mapCtx.setLineDash([4, 4]);
+            mapCtx.strokeStyle = "rgba(16, 185, 129, 0.5)";
+            mapCtx.lineWidth = 2;
+            mapCtx.beginPath();
+            mapCtx.moveTo(restPos.x, restPos.y);
+            mapCtx.lineTo(targetScreenX, targetScreenY);
+            mapCtx.stroke();
+            mapCtx.restore();
+
+            mapCtx.font = '600 11px "PingFang TC", "Microsoft JhengHei", sans-serif';
+            mapCtx.fillStyle = "#fbbf24";
+            mapCtx.textAlign = "center";
+            mapCtx.fillText(scenarioCfg.originLabel, restPos.x, restPos.y + 20);
+          }
+        }
+
+        // 4. 繪製情境安全容許半徑圈 (100m 或 30m 警戒圓)
+        const safeRadiusPx = Math.max(0.5, scenarioCfg.thresholdMeters * pxPerMeter);
+        if (safeRadiusPx >= 3 && safeRadiusPx < w * 1.5) {
+          mapCtx.save();
+          mapCtx.setLineDash([3, 3]);
+          mapCtx.strokeStyle = "rgba(245, 158, 11, 0.65)";
+          mapCtx.lineWidth = 1.2;
+          mapCtx.beginPath();
+          mapCtx.arc(targetScreenX, targetScreenY, safeRadiusPx, 0, Math.PI * 2);
+          mapCtx.stroke();
+          mapCtx.restore();
+        }
+
+        // 5. 計算紅色未修正 GPS 定位點座標
+        // 讓飄移方向帶有一點緩慢的軌道幾何變化，更貼近真實衛星星座幾何
+        const driftAngle = PHYSICS.DRIFT_ANGLE_RAD + Math.sin(state.elapsedHours * 0.18) * 0.12;
+        const errWorldX = Math.cos(driftAngle) * errorMeters;
+        const errWorldY = Math.sin(driftAngle) * errorMeters;
+        const errScreen = toScreen(errWorldX, errWorldY);
+
+        const errRadiusPx = Math.hypot(errScreen.x - targetScreenX, errScreen.y - targetScreenY);
+
+        // 6. 若存在偏移，繪製紅色誤差半徑圓與虛線距離連線
+        if (errRadiusPx > 1.5) {
+          // 紅色誤差半徑圓 (以真實位置為中心、偏移距離為半徑的誤差範圍圈)
+          const errGrad = mapCtx.createRadialGradient(
+            targetScreenX,
+            targetScreenY,
+            0,
+            targetScreenX,
+            targetScreenY,
+            Math.max(1, errRadiusPx)
+          );
+          errGrad.addColorStop(0, "rgba(255, 59, 92, 0.04)");
+          errGrad.addColorStop(0.85, "rgba(255, 59, 92, 0.14)");
+          errGrad.addColorStop(1, "rgba(255, 59, 92, 0.28)");
+
+          mapCtx.fillStyle = errGrad;
+          mapCtx.beginPath();
+          mapCtx.arc(targetScreenX, targetScreenY, Math.max(1, errRadiusPx), 0, Math.PI * 2);
+          mapCtx.fill();
+
+          mapCtx.strokeStyle = "rgba(255, 59, 92, 0.75)";
+          mapCtx.lineWidth = 1.5;
+          mapCtx.beginPath();
+          mapCtx.arc(targetScreenX, targetScreenY, Math.max(1, errRadiusPx), 0, Math.PI * 2);
+          mapCtx.stroke();
+
+          // 綠點到紅點的虛線距離線
+          mapCtx.save();
+          mapCtx.setLineDash([6, 5]);
+          mapCtx.strokeStyle = "#ff3b5c";
+          mapCtx.lineWidth = 2.2;
+          mapCtx.beginPath();
+          mapCtx.moveTo(targetScreenX, targetScreenY);
+          mapCtx.lineTo(errScreen.x, errScreen.y);
+          mapCtx.stroke();
+          mapCtx.restore();
+
+          // 虛線中點距離標籤
+          const midX = (targetScreenX + errScreen.x) * 0.5;
+          const midY = (targetScreenY + errScreen.y) * 0.5;
+          const distLabel = formatDistance(errorMeters);
+
+          mapCtx.font = '700 12px "SFMono-Regular", Consolas, monospace';
+          const textMetrics = mapCtx.measureText(distLabel);
+          const boxW = textMetrics.width + 14;
+          const boxH = 22;
+
+          mapCtx.fillStyle = "rgba(6, 11, 20, 0.92)";
+          mapCtx.strokeStyle = "#ff3b5c";
+          mapCtx.lineWidth = 1;
+          mapCtx.beginPath();
+          mapCtx.roundRect(midX - boxW / 2, midY - boxH / 2 - 12, boxW, boxH, 5);
+          mapCtx.fill();
+          mapCtx.stroke();
+
+          mapCtx.fillStyle = "#ff8fa3";
+          mapCtx.textAlign = "center";
+          mapCtx.fillText(distLabel, midX, midY - 9);
+        }
+
+        // 7. 繪製綠色標記：真實位置 / 已修正 GPS 位置
+        const greenPulse = Math.max(6, 10 + Math.sin(state.pulsePhase * Math.PI * 2) * 3);
+        mapCtx.fillStyle = "rgba(16, 185, 129, 0.25)";
+        mapCtx.beginPath();
+        mapCtx.arc(targetScreenX, targetScreenY, greenPulse, 0, Math.PI * 2);
+        mapCtx.fill();
+
+        mapCtx.fillStyle = "#10b981";
+        mapCtx.strokeStyle = "#ecfdf5";
+        mapCtx.lineWidth = 2;
+        mapCtx.beginPath();
+        mapCtx.arc(targetScreenX, targetScreenY, 6.5, 0, Math.PI * 2);
+        mapCtx.fill();
+        mapCtx.stroke();
+
+        mapCtx.font = '700 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        mapCtx.fillStyle = "#6ee7b7";
+        mapCtx.textAlign = "left";
+        mapCtx.fillText(scenarioCfg.targetLabel, targetScreenX + 12, targetScreenY + 4);
+
+        // 8. 繪製紅色標記：未修正 GPS 計算位置 (當存在誤差時顯示)
+        if (errRadiusPx > 1.5) {
+          mapCtx.fillStyle = "rgba(255, 59, 92, 0.3)";
+          mapCtx.beginPath();
+          mapCtx.arc(errScreen.x, errScreen.y, 13, 0, Math.PI * 2);
+          mapCtx.fill();
+
+          mapCtx.fillStyle = "#ff3b5c";
+          mapCtx.strokeStyle = "#fff1f2";
+          mapCtx.lineWidth = 2;
+          mapCtx.beginPath();
+          mapCtx.arc(errScreen.x, errScreen.y, 6.5, 0, Math.PI * 2);
+          mapCtx.fill();
+          mapCtx.stroke();
+
+          mapCtx.font = '700 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+          mapCtx.fillStyle = "#fda4af";
+          mapCtx.textAlign = "left";
+          mapCtx.fillText("未修正 GPS 計算位置", errScreen.x + 12, errScreen.y - 4);
+        }
+
+        // 9. 右上角比例尺標示條
+        const scaleBarMeters = gridStepMeters;
+        const scaleBarPx = Math.max(24, scaleBarMeters * pxPerMeter);
+        const barX = w - 20 - scaleBarPx;
+        const barY = 26;
+
+        mapCtx.strokeStyle = "#94a3b8";
+        mapCtx.lineWidth = 2;
+        mapCtx.beginPath();
+        mapCtx.moveTo(barX, barY - 4);
+        mapCtx.lineTo(barX, barY);
+        mapCtx.lineTo(barX + scaleBarPx, barY);
+        mapCtx.lineTo(barX + scaleBarPx, barY - 4);
+        mapCtx.stroke();
+
+        mapCtx.font = '11px "SFMono-Regular", Consolas, monospace';
+        mapCtx.fillStyle = "#cbd5e1";
+        mapCtx.textAlign = "center";
+        const scaleLabel = scaleBarMeters >= 1000 ? `${scaleBarMeters / 1000} km` : `${scaleBarMeters} m`;
+        mapCtx.fillText(scaleLabel, barX + scaleBarPx * 0.5, barY - 7);
+
+        mapCtx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // 8. 互動事件監聽器綁定
+      // --------------------------------------------------------------------------
+      // 時間滑桿拖曳
+      dom.timeSlider.addEventListener("input", (e) => {
+        state.elapsedHours = parseFloat(e.target.value);
+      });
+
+      // 自動快轉播放 / 暫停 (1 秒模擬 1 小時)
+      function togglePlayPause() {
+        if (state.elapsedHours >= PHYSICS.MAX_HOURS && !state.isPlaying) {
+          state.elapsedHours = 0;
+        }
+        state.isPlaying = !state.isPlaying;
+        updatePlayButtonUI();
+      }
+
+      function updatePlayButtonUI() {
+        if (state.isPlaying) {
+          dom.playPauseBtn.classList.add("playing");
+          dom.playIcon.textContent = "⏸";
+          dom.playText.textContent = "暫停快轉播放 (運行中)";
+        } else {
+          dom.playPauseBtn.classList.remove("playing");
+          dom.playIcon.textContent = "▶";
+          dom.playText.textContent = "自動快轉播放 (1秒 = 1小時)";
+        }
+      }
+
+      dom.playPauseBtn.addEventListener("click", togglePlayPause);
+
+      // 快速時間點預設按鈕
+      dom.presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.elapsedHours = parseFloat(btn.dataset.hours);
+          state.isPlaying = false;
+          updatePlayButtonUI();
+        });
+      });
+
+      // 相對論修正開關 Toggle
+      function setCorrectionState(enabled) {
+        state.correctionEnabled = enabled;
+        dom.relativityToggleBtn.setAttribute("aria-pressed", String(enabled));
+
+        if (enabled) {
+          dom.relativityToggleBtn.classList.add("corrected");
+          dom.toggleMainLabel.textContent = "開啟相對論修正 (已補償)";
+          dom.toggleSubLabel.textContent = "出廠調慢衛星鐘頻率，消除 +38.0 μs/天 誤差";
+        } else {
+          dom.relativityToggleBtn.classList.remove("corrected");
+          dom.toggleMainLabel.textContent = "關閉相對論修正 (未補償)";
+          dom.toggleSubLabel.textContent = "原子鐘每日快 +38.0 μs，誤差持續累積";
+        }
+      }
+
+      dom.relativityToggleBtn.addEventListener("click", () => {
+        setCorrectionState(!state.correctionEnabled);
+      });
+
+      dom.quickFixBtn.addEventListener("click", () => {
+        setCorrectionState(true);
+      });
+
+      // 情境模式切換
+      function setScenario(scenarioKey) {
+        state.scenario = scenarioKey;
+        dom.scenarioDelivery.classList.toggle("active", scenarioKey === "delivery");
+        dom.scenarioAviation.classList.toggle("active", scenarioKey === "aviation");
+      }
+
+      dom.scenarioDelivery.addEventListener("click", () => setScenario("delivery"));
+      dom.scenarioAviation.addEventListener("click", () => setScenario("aviation"));
+
+      // 地圖視角縮放模式切換
+      const zoomOrder = ["auto", "street", "city"];
+      const zoomLabels = {
+        auto: "視角：自動追蹤縮放",
+        street: "視角：街區微距 (100m)",
+        city: "視角：城市全景 (10km)"
+      };
+
+      dom.zoomModeBtn.addEventListener("click", () => {
+        const nextIdx = (zoomOrder.indexOf(state.zoomMode) + 1) % zoomOrder.length;
+        state.zoomMode = zoomOrder[nextIdx];
+        dom.zoomModeBtn.textContent = zoomLabels[state.zoomMode];
+      });
+
+      // --------------------------------------------------------------------------
+      // 9. 主動畫迴圈 (60 FPS 物理與畫面更新)
+      // --------------------------------------------------------------------------
+      function animate(now) {
+        const dtSeconds = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+        state.lastFrameTime = now;
+
+        // 自動快轉播放：1 秒模擬 1 小時
+        if (state.isPlaying) {
+          state.elapsedHours += dtSeconds * 1.0;
+          if (state.elapsedHours >= PHYSICS.MAX_HOURS) {
+            state.elapsedHours = PHYSICS.MAX_HOURS;
+            state.isPlaying = false;
+            updatePlayButtonUI();
+          }
+        }
+
+        // 開關切換時的平滑校正動畫插值 (讓紅點瞬間且順暢地收斂回綠點)
+        const targetBlend = state.correctionEnabled ? 1 : 0;
+        state.visualCorrectionBlend += (targetBlend - state.visualCorrectionBlend) * Math.min(1, dtSeconds * 10);
+        if (Math.abs(targetBlend - state.visualCorrectionBlend) < 0.001) {
+          state.visualCorrectionBlend = targetBlend;
+        }
+
+        // 衛星繞行與雷達脈衝動畫推進
+        // GPS 軌道週期為 12 小時 (每天繞地球 2 圈)
+        const baseOrbitSpeed = 0.35; // 基礎視覺角速度
+        const simOrbitBoost = state.isPlaying ? ((Math.PI * 2) / 12) : 0;
+        state.orbitAngle += (baseOrbitSpeed + simOrbitBoost) * dtSeconds;
+        state.pulsePhase += dtSeconds * 0.9;
+
+        // 計算當前物理數據並更新介面與雙畫布
+        const metrics = calculateRelativityMetrics(state.elapsedHours, state.visualCorrectionBlend);
+        updateUI(metrics);
+        drawOrbitView(metrics);
+        drawMapView(metrics);
+
+        requestAnimationFrame(animate);
+      }
+
+      // 視窗載入後啟動模擬器
+      window.addEventListener("load", () => {
+        state.lastFrameTime = performance.now();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
